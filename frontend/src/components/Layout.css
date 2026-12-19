@@ -1,0 +1,90 @@
+.layout {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.layout__header {
+  background: #ffffff;
+  border-bottom: 1px solid #dcdcd8;
+  padding: 0.75rem 1rem;
+}
+
+.layout__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.layout__brand {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #0b6e4f;
+  text-decoration: none;
+}
+
+.layout__user {
+  margin: 0.25rem 0 0;
+  font-size: 0.875rem;
+}
+
+.layout__roles {
+  color: #5f6368;
+}
+
+.layout__nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin-top: 0.5rem;
+}
+
+.layout__nav a {
+  color: #1d1d1f;
+  text-decoration: none;
+  padding: 0.25rem 0;
+  border-bottom: 2px solid transparent;
+}
+
+.layout__nav a:hover {
+  color: #0b6e4f;
+}
+
+/* NavLink adds the "active" class to the link of the current page */
+.layout__nav a.active {
+  color: #0b6e4f;
+  border-bottom-color: #0b6e4f;
+  font-weight: 600;
+}
+
+.layout__main {
+  flex: 1;
+  width: 100%;
+  max-width: 70rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+.layout__footer {
+  border-top: 1px solid #dcdcd8;
+  padding: 0.75rem 1rem;
+  color: #5f6368;
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.layout__footer p {
+  margin: 0;
+}
+
+@media (min-width: 48rem) {
+  .layout__header {
+    padding: 1rem 2rem;
+  }
+
+  .layout__main {
+    padding: 1.5rem 2rem;
+  }
+}
