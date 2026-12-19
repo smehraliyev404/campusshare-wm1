@@ -6,7 +6,7 @@ import ErrorMessage from './ErrorMessage.jsx'
 import './Layout.css'
 
 export default function Layout({ children }) {
-  const { currentUser, currentUserId, loading, error, refreshCurrentUser } = useCurrentUser()
+  const { currentUser, currentUserId, error, refreshCurrentUser } = useCurrentUser()
 
   const isProvider = currentUser ? currentUser.roles.includes('provider') : false
 
@@ -14,7 +14,7 @@ export default function Layout({ children }) {
   let content
   if (error) {
     content = <ErrorMessage error={error} onRetry={refreshCurrentUser} />
-  } else if (loading || !currentUser) {
+  } else if (!currentUser) {
     content = <Loading text="Loading users…" />
   } else {
     // key: switching user gives every page a fresh start, so nothing from the old user stays

@@ -1,10 +1,12 @@
-// Dates from the API are plain "YYYY-MM-DD" strings (no time).
+// Booking dates from the API are plain "YYYY-MM-DD" strings.
+// Timestamps like createdAt are full ISO strings: "2026-12-14T06:00:00Z".
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
 // "2026-12-19" → milliseconds at midnight UTC, so time zones and summer time never shift the day
+// slice(0, 10) keeps only the date part, so a full timestamp doesn't break the split
 function toUTC(isoDate) {
-  const [year, month, day] = isoDate.split('-').map(Number)
+  const [year, month, day] = isoDate.slice(0, 10).split('-').map(Number)
   return Date.UTC(year, month - 1, day)
 }
 
@@ -21,12 +23,12 @@ export function todayISO() {
   return now.getFullYear() + '-' + month + '-' + day
 }
 
-// "2026-12-19" → "19 Dec 2026"
+// "2026-12-19" or "2026-12-19T09:30:00Z" → "19 Dec 2026"
 export function formatDate(isoDate) {
-  return new Date(toUTC(isoDate)).toLocaleDateString('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  })
+  const options = { day: 'numeric', month: 'short', year: 'numeric' }
+  if (isoDate.includes('T')) {
+    // a real moment in time: show the day it was on this computer (Baku), not in UTC
+    return new Date(isoDate).toLocaleDateString('en-GB', options)
+  }
+  return new Date(toUTC(isoDate)).toLocaleDateString('en-GB', { ...options, timeZone: 'UTC' })
 }

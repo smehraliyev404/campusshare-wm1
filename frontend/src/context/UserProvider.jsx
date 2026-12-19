@@ -25,9 +25,8 @@ export function UserProvider({ children }) {
     [currentUserId]
   );
 
-  // while switching, the old user's data is still in meRequest.data, so don't show it
-  const currentUser =
-    meRequest.data && meRequest.data.id === currentUserId ? meRequest.data : null;
+  // useAsync returns null while a different user is loading, so this is never the previous user
+  const currentUser = meRequest.data;
 
   function selectUser(id) {
     localStorage.setItem(STORAGE_KEY, id);
