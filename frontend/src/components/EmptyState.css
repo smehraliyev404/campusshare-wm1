@@ -1,0 +1,18 @@
+.empty-state {
+  text-align: center;
+  padding: 2rem 1rem;
+  border: 1px dashed #dcdcd8;
+  border-radius: 0.5rem;
+  background: #ffffff;
+  margin: 1rem 0;
+}
+
+.empty-state__title {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.empty-state__text {
+  color: #5f6368;
+  margin-top: 0.5rem;
+}

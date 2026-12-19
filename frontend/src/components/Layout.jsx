@@ -1,6 +1,8 @@
 import { Link, NavLink } from 'react-router-dom'
 import { useCurrentUser } from '../hooks/useCurrentUser.js'
 import UserSwitcher from './UserSwitcher.jsx'
+import Loading from './Loading.jsx'
+import ErrorMessage from './ErrorMessage.jsx'
 import './Layout.css'
 
 export default function Layout({ children }) {
@@ -11,16 +13,9 @@ export default function Layout({ children }) {
   // pages only render once the selected user is known
   let content
   if (error) {
-    content = (
-      <div role="alert">
-        <p>{error.message}</p>
-        <button type="button" onClick={refreshCurrentUser}>
-          Try again
-        </button>
-      </div>
-    )
+    content = <ErrorMessage error={error} onRetry={refreshCurrentUser} />
   } else if (loading || !currentUser) {
-    content = <p>Loading users…</p>
+    content = <Loading text="Loading users…" />
   } else {
     // key: switching user gives every page a fresh start, so nothing from the old user stays
     content = <div key={currentUserId}>{children}</div>
