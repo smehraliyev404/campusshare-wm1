@@ -308,6 +308,12 @@
   color: #5f6368;
 }
 
+.listing-details__reviews {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
 @media (min-width: 48rem) {
   .listing-details__header {
     flex-direction: row;

@@ -4,11 +4,14 @@ import { getListing } from '../api/listings.js'
 import { getUser } from '../api/users.js'
 import { getCategories } from '../api/categories.js'
 import { getAvailability } from '../api/availability.js'
+import { getAllReviews } from '../api/reviews.js'
 import { useAsync } from '../hooks/useAsync.js'
 import { useCurrentUser } from '../hooks/useCurrentUser.js'
 import Loading from '../components/Loading.jsx'
 import ErrorMessage from '../components/ErrorMessage.jsx'
 import EmptyState from '../components/EmptyState.jsx'
+import RatingSummary from '../components/RatingSummary.jsx'
+import ReviewList from '../components/ReviewList.jsx'
 import { formatAZN } from '../utils/money.js'
 import { formatDate } from '../utils/dates.js'
 import './ListingDetailsPage.css'
@@ -41,7 +44,7 @@ function getPeriodStatus(period) {
 
 export default function ListingDetailsPage() {
   const { id } = useParams()
-  const { currentUser, currentUserId } = useCurrentUser()
+  const { currentUser, currentUserId, users } = useCurrentUser()
   const [selectedImageIndex, setSelectedImageIndex] = useState(0)
 
   const listingRequest = useAsync(() => getListing(id), [id])
@@ -55,6 +58,10 @@ export default function ListingDetailsPage() {
   const categoriesRequest = useAsync(getCategories, [])
   const availabilityRequest = useAsync(
     () => (listing ? getAvailability(id) : Promise.resolve(null)),
+    [id, Boolean(listing)]
+  )
+  const reviewsRequest = useAsync(
+    () => (listing ? getAllReviews({ listingId: id }) : Promise.resolve(null)),
     [id, Boolean(listing)]
   )
 
@@ -89,6 +96,12 @@ export default function ListingDetailsPage() {
   const periods = availabilityRequest.data
     ? [...availabilityRequest.data].sort((a, b) => a.startDate.localeCompare(b.startDate))
     : []
+
+  const reviews = reviewsRequest.data || []
+  const authorNames = {}
+  for (const user of users) {
+    authorNames[user.id] = user.name
+  }
 
   const provider = providerRequest.data
 
@@ -297,6 +310,26 @@ export default function ListingDetailsPage() {
               })}
             </ul>
           )}
+      </section>
+
+      <section className="listing-details__section">
+        <h2 className="listing-details__section-title">Reviews</h2>
+
+        {reviewsRequest.loading && <Loading text="Loading reviews…" />}
+
+        {reviewsRequest.error && (
+          <ErrorMessage
+            error={reviewsRequest.error}
+            onRetry={reviewsRequest.reload}
+          />
+        )}
+
+        {!reviewsRequest.loading && !reviewsRequest.error && (
+          <div className="listing-details__reviews">
+            <RatingSummary reviews={reviews} />
+            <ReviewList reviews={reviews} authorNames={authorNames} />
+          </div>
+        )}
       </section>
     </article>
   )
