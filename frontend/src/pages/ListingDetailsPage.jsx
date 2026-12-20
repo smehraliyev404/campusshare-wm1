@@ -1,3 +1,303 @@
+import { useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { getListing } from '../api/listings.js'
+import { getUser } from '../api/users.js'
+import { getCategories } from '../api/categories.js'
+import { getAvailability } from '../api/availability.js'
+import { useAsync } from '../hooks/useAsync.js'
+import { useCurrentUser } from '../hooks/useCurrentUser.js'
+import Loading from '../components/Loading.jsx'
+import ErrorMessage from '../components/ErrorMessage.jsx'
+import EmptyState from '../components/EmptyState.jsx'
+import { formatAZN } from '../utils/money.js'
+import { formatDate } from '../utils/dates.js'
+import './ListingDetailsPage.css'
+
+const API_ORIGIN = import.meta.env.VITE_API_URL || 'http://127.0.0.1:3001'
+
+// Seeded images come from Express at /images/... on the backend port
+function resolveImageUrl(path) {
+  if (!path) return null
+  return path.startsWith('/') ? API_ORIGIN + path : path
+}
+
+function formatCondition(condition) {
+  if (!condition) return 'Not specified'
+  return condition.charAt(0).toUpperCase() + condition.slice(1)
+}
+
+function getPeriodStatus(period) {
+  if (period.status === 'inactive') {
+    return { label: 'Inactive', tone: 'muted' }
+  }
+  if (period.expired) {
+    return { label: 'Expired', tone: 'muted' }
+  }
+  if (period.availableQuantity <= 0) {
+    return { label: 'Fully booked', tone: 'danger' }
+  }
+  return { label: 'Available', tone: 'available' }
+}
+
 export default function ListingDetailsPage() {
-  return <h1>Listing details</h1>
+  const { id } = useParams()
+  const { currentUser, currentUserId } = useCurrentUser()
+  const [selectedImageIndex, setSelectedImageIndex] = useState(0)
+
+  const listingRequest = useAsync(() => getListing(id), [id])
+  const listing = listingRequest.data
+  const providerId = listing ? listing.providerId : null
+
+  const providerRequest = useAsync(
+    () => (providerId ? getUser(providerId) : Promise.resolve(null)),
+    [providerId]
+  )
+  const categoriesRequest = useAsync(getCategories, [])
+  const availabilityRequest = useAsync(
+    () => (listing ? getAvailability(id) : Promise.resolve(null)),
+    [id, Boolean(listing)]
+  )
+
+  if (listingRequest.loading) {
+    return <Loading text="Loading listing…" />
+  }
+
+  if (listingRequest.error) {
+    return <ErrorMessage error={listingRequest.error} onRetry={listingRequest.reload} />
+  }
+
+  if (!listing) {
+    return <EmptyState title="Listing unavailable">No listing data was returned.</EmptyState>
+  }
+
+  const categories = categoriesRequest.data || []
+  const category = categories.find((item) => item.id === listing.categoryId)
+  const attributes = listing.attributes || {}
+  const images = (listing.images || []).map(resolveImageUrl).filter(Boolean)
+  const activeImageIndex = selectedImageIndex < images.length ? selectedImageIndex : 0
+  const activeImage = images[activeImageIndex] || null
+
+  const priceLabel = listing.price === 0 ? 'Free' : formatAZN(listing.price) + ' / day'
+  const maxDaysLabel =
+    attributes.maxRentalDays === 1 ? '1 day' : attributes.maxRentalDays + ' days'
+
+  const isOwner = currentUserId === listing.providerId
+  const isConsumer = currentUser ? currentUser.roles.includes('consumer') : false
+  const canRequest =
+    !isOwner && isConsumer && listing.status === 'active' && Boolean(listing.requestable)
+
+  const periods = availabilityRequest.data
+    ? [...availabilityRequest.data].sort((a, b) => a.startDate.localeCompare(b.startDate))
+    : []
+
+  const provider = providerRequest.data
+
+  return (
+    <article className="listing-details">
+      <nav className="listing-details__breadcrumb" aria-label="Breadcrumb">
+        <Link to="/" className="listing-details__back-link">
+          ← Back to Discover
+        </Link>
+      </nav>
+
+      <header className="listing-details__header">
+        <div className="listing-details__title-group">
+          <div className="listing-details__badges">
+            {category && <span className="listing-details__badge">{category.name}</span>}
+            <span
+              className={
+                'listing-details__badge listing-details__badge--' + listing.status
+              }
+            >
+              {formatCondition(listing.status)}
+            </span>
+          </div>
+          <h1 className="listing-details__title">{listing.title}</h1>
+        </div>
+        <p className="listing-details__price">{priceLabel}</p>
+      </header>
+
+      <div className="listing-details__top">
+        <div className="listing-details__media">
+          {activeImage ? (
+            <img
+              src={activeImage}
+              alt={listing.title}
+              className="listing-details__image"
+            />
+          ) : (
+            <div className="listing-details__image-fallback">No image available</div>
+          )}
+
+          {images.length > 1 && (
+            <div className="listing-details__thumbs">
+              {images.map((src, index) => (
+                <button
+                  key={src}
+                  type="button"
+                  className={
+                    index === activeImageIndex
+                      ? 'listing-details__thumb listing-details__thumb--active'
+                      : 'listing-details__thumb'
+                  }
+                  onClick={() => setSelectedImageIndex(index)}
+                  aria-label={'View photo ' + (index + 1)}
+                >
+                  <img
+                    src={src}
+                    alt={listing.title + ' thumbnail ' + (index + 1)}
+                    className="listing-details__thumb-img"
+                  />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <aside className="listing-details__sidebar">
+          <section className="listing-details__card">
+            <h2 className="listing-details__card-title">Rental summary</h2>
+            <p className="listing-details__availability-line">
+              {listing.availableQuantity} of {listing.quantity}{' '}
+              {listing.quantity === 1 ? 'unit' : 'units'} currently available
+            </p>
+            <p className="listing-details__meta-note">
+              Collection at <strong>{attributes.collectionLocation || 'Not specified'}</strong>
+            </p>
+            <div className="listing-details__actions">
+              {canRequest && (
+                <Link
+                  to={'/listings/' + listing.id + '/request'}
+                  className="listing-details__request-btn"
+                >
+                  Request rental
+                </Link>
+              )}
+            </div>
+          </section>
+
+          <section className="listing-details__card">
+            <h2 className="listing-details__card-title">Provider</h2>
+            {providerRequest.loading && <Loading text="Loading provider…" />}
+            {providerRequest.error && (
+              <ErrorMessage
+                error={providerRequest.error}
+                onRetry={providerRequest.reload}
+              />
+            )}
+            {provider && (
+              <div className="listing-details__provider">
+                <p className="listing-details__provider-name">
+                  <Link
+                    to={'/users/' + provider.id}
+                    className="listing-details__provider-link"
+                  >
+                    {provider.name}
+                  </Link>
+                </p>
+                {provider.attributes && provider.attributes.universityAffiliation && (
+                  <p className="listing-details__provider-meta">
+                    {provider.attributes.universityAffiliation}
+                  </p>
+                )}
+                {provider.location && (
+                  <p className="listing-details__provider-meta">{provider.location}</p>
+                )}
+              </div>
+            )}
+          </section>
+        </aside>
+      </div>
+
+      <section className="listing-details__section">
+        <h2 className="listing-details__section-title">About this resource</h2>
+        <p className="listing-details__description">{listing.description}</p>
+
+        <dl className="listing-details__attributes">
+          <div className="listing-details__attribute">
+            <dt>Condition</dt>
+            <dd>{formatCondition(attributes.condition)}</dd>
+          </div>
+          <div className="listing-details__attribute">
+            <dt>Maximum rental duration</dt>
+            <dd>{attributes.maxRentalDays ? maxDaysLabel : 'Not specified'}</dd>
+          </div>
+          <div className="listing-details__attribute">
+            <dt>Collection location</dt>
+            <dd>{attributes.collectionLocation || 'Not specified'}</dd>
+          </div>
+          <div className="listing-details__attribute">
+            <dt>Total units</dt>
+            <dd>{listing.quantity}</dd>
+          </div>
+          <div className="listing-details__attribute listing-details__attribute--wide">
+            <dt>Restrictions</dt>
+            <dd>{attributes.restrictions || 'None specified'}</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section className="listing-details__section">
+        <h2 className="listing-details__section-title">Availability periods</h2>
+
+        {availabilityRequest.loading && <Loading text="Loading availability…" />}
+
+        {availabilityRequest.error && (
+          <ErrorMessage
+            error={availabilityRequest.error}
+            onRetry={availabilityRequest.reload}
+          />
+        )}
+
+        {!availabilityRequest.loading &&
+          !availabilityRequest.error &&
+          periods.length === 0 && (
+            <EmptyState title="No availability periods">
+              The provider has not published any rental periods for this resource yet.
+            </EmptyState>
+          )}
+
+        {!availabilityRequest.loading &&
+          !availabilityRequest.error &&
+          periods.length > 0 && (
+            <ul className="listing-details__periods">
+              {periods.map((period) => {
+                const statusInfo = getPeriodStatus(period)
+                return (
+                  <li key={period.id} className="listing-details__period">
+                    <div className="listing-details__period-main">
+                      <p className="listing-details__period-dates">
+                        {formatDate(period.startDate)} – {formatDate(period.endDate)}
+                      </p>
+                      <p className="listing-details__period-capacity">
+                        {period.availableQuantity} of {period.capacity}{' '}
+                        {period.capacity === 1 ? 'unit' : 'units'} available
+                      </p>
+                      {period.overdue && (
+                        <p className="listing-details__period-warning">
+                          Includes overdue unreturned items.
+                        </p>
+                      )}
+                      {period.commitmentConflict && (
+                        <p className="listing-details__period-warning">
+                          Confirmed bookings exceed period capacity.
+                        </p>
+                      )}
+                    </div>
+                    <span
+                      className={
+                        'listing-details__period-status listing-details__period-status--' +
+                        statusInfo.tone
+                      }
+                    >
+                      {statusInfo.label}
+                    </span>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+      </section>
+    </article>
+  )
 }
