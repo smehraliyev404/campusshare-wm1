@@ -15,7 +15,7 @@ export default function Layout({ children }) {
   if (error) {
     content = <ErrorMessage error={error} onRetry={refreshCurrentUser} />
   } else if (!currentUser) {
-    content = <Loading text="Loading users…" />
+    content = <Loading text="Loading users..." />
   } else {
     // key: switching user gives every page a fresh start, so nothing from the old user stays
     content = <div key={currentUserId}>{children}</div>
