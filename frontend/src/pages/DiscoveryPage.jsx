@@ -1,20 +1,29 @@
-import { getListings } from '../api/listings.js'
 import { getCategories } from '../api/categories.js'
 import { useAsync } from '../hooks/useAsync.js'
+import { useListingSearch } from '../hooks/useListingSearch.js'
+import FilterBar from '../components/FilterBar.jsx'
 import ListingCard from '../components/ListingCard.jsx'
 import Loading from '../components/Loading.jsx'
 import ErrorMessage from '../components/ErrorMessage.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import './DiscoveryPage.css'
 
-const PAGE_LIMIT = 12
-
 export default function DiscoveryPage() {
-  const listingsRequest = useAsync(() => getListings({ page: 1, limit: PAGE_LIMIT }), [])
+  const {
+    filters,
+    updateFilter,
+    reset,
+    result,
+    loading,
+    error,
+    validationError,
+    reload,
+  } = useListingSearch()
+
   const categoriesRequest = useAsync(getCategories, [])
 
-  const listings = listingsRequest.data ? listingsRequest.data.data : []
-  const pagination = listingsRequest.data ? listingsRequest.data.pagination : null
+  const listings = result ? result.data : []
+  const pagination = result ? result.pagination : null
   const categories = categoriesRequest.data || []
 
   // Derived during render: quick lookup from categoryId to category name for each card
@@ -23,15 +32,40 @@ export default function DiscoveryPage() {
     categoryNames[category.id] = category.name
   }
 
-  let content
-  if (listingsRequest.error) {
-    content = <ErrorMessage error={listingsRequest.error} onRetry={listingsRequest.reload} />
-  } else if (listingsRequest.loading) {
+  // Derived during render: true when any search/filter/sort differs from defaults
+  const hasActiveFilters =
+    filters.search.trim() !== '' ||
+    filters.categoryId !== '' ||
+    filters.minPrice.trim() !== '' ||
+    filters.maxPrice.trim() !== '' ||
+    filters.availableOnly ||
+    filters.condition !== '' ||
+    filters.maxRentalDays.trim() !== '' ||
+    filters.startDate !== '' ||
+    filters.endDate !== '' ||
+    filters.sort !== 'createdAt' ||
+    filters.order !== 'desc'
+
+  let content = null
+  if (validationError) {
+    content = null
+  } else if (error) {
+    content = <ErrorMessage error={error} onRetry={reload} />
+  } else if (loading) {
     content = <Loading text="Loading resources…" />
   } else if (listings.length === 0) {
     content = (
       <EmptyState title="No resources found">
-        <p>There are no active resources available right now.</p>
+        <p>
+          {hasActiveFilters
+            ? 'No listings match your current search and filters.'
+            : 'There are no active resources available right now.'}
+        </p>
+        {hasActiveFilters && (
+          <button type="button" className="discovery-page__reset" onClick={reset}>
+            Reset filters
+          </button>
+        )}
       </EmptyState>
     )
   } else {
@@ -62,6 +96,14 @@ export default function DiscoveryPage() {
           Browse campus items available to borrow or rent daily.
         </p>
       </header>
+
+      <FilterBar
+        filters={filters}
+        categories={categories}
+        validationError={validationError}
+        onFilterChange={updateFilter}
+        onReset={reset}
+      />
 
       {content}
     </section>

@@ -25,6 +25,23 @@
   gap: 1rem;
 }
 
+.discovery-page__reset {
+  margin-top: 0.75rem;
+  padding: 0.5rem 0.875rem;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #ffffff;
+  background: #0b6e4f;
+  border: none;
+  border-radius: 0.375rem;
+  cursor: pointer;
+}
+
+.discovery-page__reset:hover {
+  text-decoration: underline;
+}
+
 @media (min-width: 48rem) {
   .discovery-page__grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
