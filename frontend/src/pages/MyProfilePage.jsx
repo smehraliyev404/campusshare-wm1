@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useCurrentUser } from '../hooks/useCurrentUser.js'
 import { updateProfile } from '../api/users.js'
 import { formatDate } from '../utils/dates.js'
@@ -33,7 +34,10 @@ export default function MyProfilePage() {
           <dd>{formatDate(currentUser.createdAt)}</dd>
         </div>
       </dl>
-      <p className="my-profile__note">Email and roles are set by the university and can't be changed here.</p>
+      <p className="my-profile__note">
+        Email and roles are set by the university and can't be changed here.{' '}
+        <Link to={'/users/' + currentUserId}>See your public profile</Link>
+      </p>
 
       <ProfileForm user={currentUser} onSave={handleSave} />
     </section>

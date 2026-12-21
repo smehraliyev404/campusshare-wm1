@@ -32,7 +32,7 @@ export default function Layout({ children }) {
         </div>
         {currentUser && (
           <p className="layout__user">
-            {currentUser.name} · <span className="layout__roles">{currentUser.roles.join(', ')}</span>
+            {currentUser.name} - <span className="layout__roles">{currentUser.roles.join(', ')}</span>
           </p>
         )}
         <nav className="layout__nav" aria-label="Main">
@@ -50,7 +50,7 @@ export default function Layout({ children }) {
       <main className="layout__main">{content}</main>
 
       <footer className="layout__footer">
-        <p>CampusShare · ADA University</p>
+        <p>CampusShare - ADA University</p>
       </footer>
     </div>
   )

@@ -1,0 +1,101 @@
+.public-profile {
+  max-width: 48rem;
+}
+
+.public-profile__header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.public-profile__avatar {
+  width: 4.5rem;
+  height: 4.5rem;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.public-profile__avatar--initials {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: #ffffff;
+  background: #0b6e4f;
+}
+
+.public-profile__name {
+  margin: 0;
+}
+
+.public-profile__roles,
+.public-profile__me {
+  margin: 0.25rem 0 0;
+  color: #5f6368;
+}
+
+.public-profile__bio {
+  margin: 1rem 0 0;
+  white-space: pre-line;
+}
+
+.public-profile__details {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+  margin: 1rem 0 1.5rem;
+  padding: 1rem;
+  background: #ffffff;
+  border: 1px solid #dcdcd8;
+  border-radius: 0.5rem;
+}
+
+.public-profile__details dt {
+  color: #5f6368;
+  font-size: 0.875rem;
+}
+
+.public-profile__details dd {
+  margin: 0;
+}
+
+.public-profile__listings {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.public-profile__listing {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.25rem 1rem;
+  padding: 0.75rem 1rem;
+  margin-bottom: 0.5rem;
+  background: #ffffff;
+  border: 1px solid #dcdcd8;
+  border-radius: 0.5rem;
+}
+
+.public-profile__listing-title {
+  font-weight: 600;
+  color: #0b6e4f;
+}
+
+.public-profile__listing-price {
+  text-align: right;
+  font-weight: 500;
+}
+
+.public-profile__listing-meta {
+  grid-column: 1 / -1;
+  color: #5f6368;
+  font-size: 0.875rem;
+}
+
+@media (min-width: 48rem) {
+  .public-profile__details {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

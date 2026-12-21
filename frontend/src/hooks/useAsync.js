@@ -26,7 +26,7 @@ export function useAsync(asyncFn, deps) {
     return () => {
       ignore = true;
     };
-    // asyncFn is a new function on every render; key already says when to run again
+    // asyncFn is a new function on every render, and key already says when to run again
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
