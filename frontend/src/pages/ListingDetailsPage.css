@@ -71,6 +71,39 @@
   color: #0b6e4f;
 }
 
+.listing-details__banner {
+  background: #ffffff;
+  border: 1px solid #dcdcd8;
+  border-left: 4px solid #5f6368;
+  border-radius: 0.5rem;
+  padding: 0.875rem 1rem;
+}
+
+.listing-details__banner--danger {
+  border-color: #b3261e;
+  border-left-color: #b3261e;
+}
+
+.listing-details__banner--muted {
+  border-left-color: #5f6368;
+}
+
+.listing-details__banner-title {
+  margin: 0;
+  font-weight: 700;
+  color: #1d1d1f;
+}
+
+.listing-details__banner--danger .listing-details__banner-title {
+  color: #b3261e;
+}
+
+.listing-details__banner-text {
+  margin: 0.25rem 0 0;
+  color: #5f6368;
+  font-size: 0.9375rem;
+}
+
 .listing-details__top {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -181,6 +214,33 @@
 
 .listing-details__request-btn:hover {
   background: #08563d;
+}
+
+.listing-details__action-note {
+  margin: 0;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid #dcdcd8;
+  border-radius: 0.375rem;
+  background: #f7f7f5;
+  color: #5f6368;
+  font-size: 0.9375rem;
+}
+
+.listing-details__secondary-btn {
+  display: inline-block;
+  text-align: center;
+  padding: 0.5rem 1rem;
+  border: 1px solid #0b6e4f;
+  border-radius: 0.375rem;
+  background: #ffffff;
+  color: #0b6e4f;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.listing-details__secondary-btn:hover {
+  background: #f7f7f5;
+  text-decoration: underline;
 }
 
 .listing-details__provider-name {

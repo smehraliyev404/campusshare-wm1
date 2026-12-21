@@ -12,6 +12,7 @@ import ErrorMessage from '../components/ErrorMessage.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import RatingSummary from '../components/RatingSummary.jsx'
 import ReviewList from '../components/ReviewList.jsx'
+import NotFoundPage from './NotFoundPage.jsx'
 import { formatAZN } from '../utils/money.js'
 import { formatDate } from '../utils/dates.js'
 import './ListingDetailsPage.css'
@@ -29,17 +30,92 @@ function formatCondition(condition) {
   return condition.charAt(0).toUpperCase() + condition.slice(1)
 }
 
-function getPeriodStatus(period) {
+function getPeriodStatus(period, listingStatus) {
   if (period.status === 'inactive') {
     return { label: 'Inactive', tone: 'muted' }
   }
   if (period.expired) {
     return { label: 'Expired', tone: 'muted' }
   }
+  if (listingStatus === 'archived') {
+    return { label: 'Archived', tone: 'muted' }
+  }
+  if (listingStatus === 'inactive') {
+    return { label: 'Paused', tone: 'muted' }
+  }
   if (period.availableQuantity <= 0) {
     return { label: 'Fully booked', tone: 'danger' }
   }
   return { label: 'Available', tone: 'available' }
+}
+
+function getStatusBanner(listing, periods, availabilityLoaded) {
+  if (listing.status === 'archived') {
+    return {
+      tone: 'danger',
+      title: 'This listing is archived',
+      text: 'It is kept for historical reference only and can no longer be edited or requested.',
+    }
+  }
+  if (listing.status === 'inactive') {
+    return {
+      tone: 'muted',
+      title: 'This listing is currently inactive',
+      text: 'The provider has paused this resource, so new rental requests cannot be submitted.',
+    }
+  }
+  if (listing.status === 'active' && !listing.requestable) {
+    let text = 'This resource is not currently available for new rental requests.'
+    if (listing.expired) {
+      text = 'All availability periods for this resource have expired.'
+    } else if (
+      availabilityLoaded &&
+      (periods.length === 0 || periods.every((period) => period.status === 'inactive'))
+    ) {
+      text = 'There are no open availability periods for this resource right now.'
+    } else if (availabilityLoaded && listing.availableQuantity <= 0) {
+      text = 'All units are currently booked across open availability periods.'
+    }
+    return {
+      tone: 'muted',
+      title: 'Currently unavailable',
+      text,
+    }
+  }
+  return null
+}
+
+function getAvailabilitySummary(listing) {
+  if (listing.status === 'archived') {
+    return 'Archived — not available for rental'
+  }
+  if (listing.status === 'inactive') {
+    return 'Inactive — paused by provider'
+  }
+  const unitLabel = listing.quantity === 1 ? 'unit' : 'units'
+  return listing.availableQuantity + ' of ' + listing.quantity + ' ' + unitLabel + ' currently available'
+}
+
+function getActionNotice(listing, isOwner, isConsumer) {
+  if (isOwner && listing.status === 'archived') {
+    return 'This is your archived listing. Archived listings cannot be edited or requested.'
+  }
+  if (isOwner) {
+    return 'This is your listing, so you cannot request it yourself.'
+  }
+  if (listing.status === 'archived') {
+    return 'Requests are disabled because this listing is archived.'
+  }
+  if (listing.status === 'inactive') {
+    return 'Requests are disabled while this listing is inactive.'
+  }
+  if (!listing.requestable) {
+    return 'Requests are currently unavailable for this listing.'
+  }
+  if (!isConsumer) {
+    return 'Your current account does not have the consumer role needed to request rentals.'
+  }
+  return null
 }
 
 export default function ListingDetailsPage() {
@@ -70,6 +146,9 @@ export default function ListingDetailsPage() {
   }
 
   if (listingRequest.error) {
+    if (listingRequest.error.status === 404) {
+      return <NotFoundPage message="This listing does not exist." />
+    }
     return <ErrorMessage error={listingRequest.error} onRetry={listingRequest.reload} />
   }
 
@@ -96,6 +175,11 @@ export default function ListingDetailsPage() {
   const periods = availabilityRequest.data
     ? [...availabilityRequest.data].sort((a, b) => a.startDate.localeCompare(b.startDate))
     : []
+  const availabilityLoaded = !availabilityRequest.loading && !availabilityRequest.error
+  const statusBanner = getStatusBanner(listing, periods, availabilityLoaded)
+  const availabilitySummary = getAvailabilitySummary(listing)
+  const actionNotice = canRequest ? null : getActionNotice(listing, isOwner, isConsumer)
+  const canManageAvailability = isOwner && listing.status !== 'archived'
 
   const reviews = reviewsRequest.data || []
   const authorNames = {}
@@ -129,6 +213,18 @@ export default function ListingDetailsPage() {
         </div>
         <p className="listing-details__price">{priceLabel}</p>
       </header>
+
+      {statusBanner && (
+        <div
+          className={
+            'listing-details__banner listing-details__banner--' + statusBanner.tone
+          }
+          role="status"
+        >
+          <p className="listing-details__banner-title">{statusBanner.title}</p>
+          <p className="listing-details__banner-text">{statusBanner.text}</p>
+        </div>
+      )}
 
       <div className="listing-details__top">
         <div className="listing-details__media">
@@ -170,21 +266,32 @@ export default function ListingDetailsPage() {
         <aside className="listing-details__sidebar">
           <section className="listing-details__card">
             <h2 className="listing-details__card-title">Rental summary</h2>
-            <p className="listing-details__availability-line">
-              {listing.availableQuantity} of {listing.quantity}{' '}
-              {listing.quantity === 1 ? 'unit' : 'units'} currently available
-            </p>
+            <p className="listing-details__availability-line">{availabilitySummary}</p>
             <p className="listing-details__meta-note">
               Collection at <strong>{attributes.collectionLocation || 'Not specified'}</strong>
             </p>
             <div className="listing-details__actions">
-              {canRequest && (
+              {canRequest ? (
                 <Link
                   to={'/listings/' + listing.id + '/request'}
                   className="listing-details__request-btn"
                 >
                   Request rental
                 </Link>
+              ) : (
+                <>
+                  {actionNotice && (
+                    <p className="listing-details__action-note">{actionNotice}</p>
+                  )}
+                  {canManageAvailability && (
+                    <Link
+                      to={'/my-listings/' + listing.id + '/availability'}
+                      className="listing-details__secondary-btn"
+                    >
+                      Manage availability
+                    </Link>
+                  )}
+                </>
               )}
             </div>
           </section>
@@ -275,7 +382,7 @@ export default function ListingDetailsPage() {
           periods.length > 0 && (
             <ul className="listing-details__periods">
               {periods.map((period) => {
-                const statusInfo = getPeriodStatus(period)
+                const statusInfo = getPeriodStatus(period, listing.status)
                 return (
                   <li key={period.id} className="listing-details__period">
                     <div className="listing-details__period-main">
