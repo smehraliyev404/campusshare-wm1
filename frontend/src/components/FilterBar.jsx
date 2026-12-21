@@ -35,7 +35,7 @@ export default function FilterBar({
             id="filter-search"
             type="search"
             className="filter-bar__input"
-            placeholder="Search title or description…"
+            placeholder="Search title or description..."
             value={filters.search}
             onChange={(event) => onFilterChange('search', event.target.value)}
           />

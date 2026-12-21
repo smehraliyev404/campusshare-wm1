@@ -3,6 +3,7 @@ import { useAsync } from '../hooks/useAsync.js'
 import { useListingSearch } from '../hooks/useListingSearch.js'
 import FilterBar from '../components/FilterBar.jsx'
 import ListingCard from '../components/ListingCard.jsx'
+import Pagination from '../components/Pagination.jsx'
 import Loading from '../components/Loading.jsx'
 import ErrorMessage from '../components/ErrorMessage.jsx'
 import EmptyState from '../components/EmptyState.jsx'
@@ -11,7 +12,9 @@ import './DiscoveryPage.css'
 export default function DiscoveryPage() {
   const {
     filters,
+    page,
     updateFilter,
+    setPage,
     reset,
     result,
     loading,
@@ -19,6 +22,11 @@ export default function DiscoveryPage() {
     validationError,
     reload,
   } = useListingSearch()
+
+  function handlePageChange(nextPage) {
+    setPage(nextPage)
+    window.scrollTo(0, 0)
+  }
 
   const categoriesRequest = useAsync(getCategories, [])
 
@@ -52,7 +60,7 @@ export default function DiscoveryPage() {
   } else if (error) {
     content = <ErrorMessage error={error} onRetry={reload} />
   } else if (loading) {
-    content = <Loading text="Loading resources…" />
+    content = <Loading text="Loading resources..." />
   } else if (listings.length === 0) {
     content = (
       <EmptyState title="No resources found">
@@ -70,10 +78,17 @@ export default function DiscoveryPage() {
     )
   } else {
     const totalItems = pagination ? pagination.totalItems : listings.length
+    const totalPages = pagination ? pagination.totalPages : 1
+    const currentPage = pagination ? pagination.page : page
+    const pageLimit = pagination ? pagination.limit : listings.length
+    const rangeStart = (currentPage - 1) * pageLimit + 1
+    const rangeEnd = rangeStart + listings.length - 1
+
     content = (
       <>
         <p className="discovery-page__summary">
-          Showing {listings.length} of {totalItems} resources
+          Showing {rangeStart}-{rangeEnd} of {totalItems} resources
+          {totalPages > 1 ? ' (Page ' + currentPage + ' of ' + totalPages + ')' : ''}
         </p>
         <div className="discovery-page__grid">
           {listings.map((listing) => (
@@ -84,6 +99,11 @@ export default function DiscoveryPage() {
             />
           ))}
         </div>
+        <Pagination
+          page={currentPage}
+          totalPages={totalPages}
+          onChange={handlePageChange}
+        />
       </>
     )
   }
