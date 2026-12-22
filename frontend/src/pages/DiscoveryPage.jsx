@@ -30,6 +30,13 @@ export default function DiscoveryPage() {
 
   const categoriesRequest = useAsync(getCategories, [])
 
+  function handleRetry() {
+    reload()
+    if (categoriesRequest.error || !categoriesRequest.data) {
+      categoriesRequest.reload()
+    }
+  }
+
   const listings = result ? result.data : []
   const pagination = result ? result.pagination : null
   const categories = categoriesRequest.data || []
@@ -55,12 +62,12 @@ export default function DiscoveryPage() {
     filters.order !== 'desc'
 
   let content = null
-  if (validationError) {
-    content = null
-  } else if (error) {
-    content = <ErrorMessage error={error} onRetry={reload} />
+  if (error) {
+    content = <ErrorMessage error={error} onRetry={handleRetry} />
   } else if (loading) {
     content = <Loading text="Loading resources..." />
+  } else if (validationError && !result) {
+    content = null
   } else if (listings.length === 0) {
     content = (
       <EmptyState title="No resources found">

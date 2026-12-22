@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { getListings } from '../api/listings.js'
+import { todayISO } from '../utils/dates.js'
 import { useAsync } from './useAsync.js'
 
 const PAGE_LIMIT = 12
@@ -27,7 +28,12 @@ function parsePriceToQepik(rawValue, label) {
     return { value: undefined, error: label + ' must be 0 or greater.' }
   }
 
-  return { value: Math.round(amount * 100), error: null }
+  const qepik = Math.round(amount * 100)
+  if (!Number.isSafeInteger(qepik)) {
+    return { value: undefined, error: label + ' is too large.' }
+  }
+
+  return { value: qepik, error: null }
 }
 
 function buildSearchRequest(filters, page) {
@@ -52,21 +58,22 @@ function buildSearchRequest(filters, page) {
   const trimmedDays = filters.maxRentalDays.trim()
   if (trimmedDays !== '') {
     const days = Number(trimmedDays)
-    if (!Number.isInteger(days) || days < 1) {
+    if (!Number.isSafeInteger(days) || days < 1) {
       return {
         query: null,
-        validationError: 'Minimum rental days must be a whole number of at least 1.',
+        validationError: 'Minimum rental days must be a valid whole number of at least 1.',
       }
     }
     rentalDaysValue = days
   }
 
+  const today = todayISO()
   const hasStart = filters.startDate !== ''
   const hasEnd = filters.endDate !== ''
-  if (hasStart !== hasEnd) {
+  if ((hasStart && filters.startDate < today) || (hasEnd && filters.endDate < today)) {
     return {
       query: null,
-      validationError: 'Select both a start date and an end date to filter by rental dates.',
+      validationError: 'Rental dates cannot be in the past.',
     }
   }
   if (hasStart && hasEnd && filters.startDate > filters.endDate) {
@@ -75,6 +82,13 @@ function buildSearchRequest(filters, page) {
       validationError: 'End date must be on or after the start date.',
     }
   }
+
+  // If only one date is picked, keep querying without dates so current results stay visible
+  const hasCompleteDatePair = hasStart && hasEnd
+  const dateHint =
+    hasStart !== hasEnd
+      ? 'Select both a start date and an end date to filter by rental dates.'
+      : null
 
   const query = {
     page,
@@ -86,13 +100,13 @@ function buildSearchRequest(filters, page) {
     available: filters.availableOnly ? 'true' : undefined,
     condition: filters.condition,
     maxRentalDays: rentalDaysValue,
-    startDate: hasStart ? filters.startDate : undefined,
-    endDate: hasEnd ? filters.endDate : undefined,
+    startDate: hasCompleteDatePair ? filters.startDate : undefined,
+    endDate: hasCompleteDatePair ? filters.endDate : undefined,
     sort: filters.sort,
     order: filters.order,
   }
 
-  return { query, validationError: null }
+  return { query, validationError: dateHint }
 }
 
 export function useListingSearch() {
@@ -102,12 +116,25 @@ export function useListingSearch() {
   const { query, validationError } = buildSearchRequest(filters, page)
 
   const request = useAsync(
-    () => (validationError ? Promise.resolve(null) : getListings(query)),
-    [query, validationError]
+    () => (query ? getListings(query) : Promise.resolve(null)),
+    [query]
   )
 
   function updateFilter(name, value) {
+    const hadDatePair = Boolean(filters.startDate && filters.endDate)
+    const hasNextDatePair =
+      name === 'startDate'
+        ? Boolean(value && filters.endDate)
+        : name === 'endDate'
+          ? Boolean(filters.startDate && value)
+          : hadDatePair
+
     setFilters((prev) => ({ ...prev, [name]: value }))
+
+    // Avoid resetting the current page while the user is halfway through picking a date pair
+    if ((name === 'startDate' || name === 'endDate') && !hadDatePair && !hasNextDatePair) {
+      return
+    }
     setPage(1)
   }
 
@@ -123,8 +150,8 @@ export function useListingSearch() {
     setPage,
     reset,
     result: request.data,
-    loading: validationError ? false : request.loading,
-    error: validationError ? null : request.error,
+    loading: query ? request.loading : false,
+    error: query ? request.error : null,
     validationError,
     reload: request.reload,
   }

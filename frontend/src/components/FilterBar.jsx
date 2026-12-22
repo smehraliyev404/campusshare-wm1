@@ -1,3 +1,4 @@
+import { todayISO } from '../utils/dates.js'
 import './FilterBar.css'
 
 const CONDITION_OPTIONS = [
@@ -19,6 +20,9 @@ export default function FilterBar({
   function handleSubmit(event) {
     event.preventDefault()
   }
+
+  const today = todayISO()
+  const minEndDate = filters.startDate && filters.startDate > today ? filters.startDate : today
 
   return (
     <form
@@ -138,6 +142,7 @@ export default function FilterBar({
               id="filter-start-date"
               type="date"
               className="filter-bar__input"
+              min={today}
               value={filters.startDate}
               onChange={(event) => onFilterChange('startDate', event.target.value)}
             />
@@ -151,7 +156,7 @@ export default function FilterBar({
               id="filter-end-date"
               type="date"
               className="filter-bar__input"
-              min={filters.startDate || undefined}
+              min={minEndDate}
               value={filters.endDate}
               onChange={(event) => onFilterChange('endDate', event.target.value)}
             />
