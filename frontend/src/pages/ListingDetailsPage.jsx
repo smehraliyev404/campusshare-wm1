@@ -383,16 +383,23 @@ export default function ListingDetailsPage() {
             <ul className="listing-details__periods">
               {periods.map((period) => {
                 const statusInfo = getPeriodStatus(period, listing.status)
+                const unitLabel = period.capacity === 1 ? 'unit' : 'units'
+                const capacityText =
+                  statusInfo.label === 'Available'
+                    ? period.availableQuantity +
+                      ' of ' +
+                      period.capacity +
+                      ' ' +
+                      unitLabel +
+                      ' available'
+                    : period.capacity + ' ' + unitLabel
                 return (
                   <li key={period.id} className="listing-details__period">
                     <div className="listing-details__period-main">
                       <p className="listing-details__period-dates">
                         {formatDate(period.startDate)} – {formatDate(period.endDate)}
                       </p>
-                      <p className="listing-details__period-capacity">
-                        {period.availableQuantity} of {period.capacity}{' '}
-                        {period.capacity === 1 ? 'unit' : 'units'} available
-                      </p>
+                      <p className="listing-details__period-capacity">{capacityText}</p>
                       {period.overdue && (
                         <p className="listing-details__period-warning">
                           Includes overdue unreturned items.
