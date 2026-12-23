@@ -1,0 +1,122 @@
+.availability-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.availability-page__breadcrumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  font-size: 0.875rem;
+}
+
+.availability-page__breadcrumbs a,
+.availability-page__links a {
+  color: #0b6e4f;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.availability-page__breadcrumbs a:hover,
+.availability-page__links a:hover {
+  text-decoration: underline;
+}
+
+.availability-page__header {
+  background: #ffffff;
+  border: 1px solid #dcdcd8;
+  border-radius: 0.5rem;
+  padding: 1rem;
+}
+
+.availability-page__heading-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.availability-page__title {
+  margin: 0;
+  font-size: 1.5rem;
+  color: #1d1d1f;
+}
+
+.availability-page__status {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #5f6368;
+  background: #f7f7f5;
+  border: 1px solid #dcdcd8;
+  border-radius: 0.25rem;
+  padding: 0.125rem 0.5rem;
+}
+
+.availability-page__status--active {
+  color: #0b6e4f;
+  background: #ffffff;
+  border-color: #0b6e4f;
+}
+
+.availability-page__listing-title {
+  margin: 0.5rem 0 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: #1d1d1f;
+  overflow-wrap: break-word;
+}
+
+.availability-page__summary {
+  margin: 0.25rem 0 0;
+  font-size: 0.875rem;
+  color: #5f6368;
+}
+
+.availability-page__notice {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  background: #ffffff;
+  border: 1px solid #dcdcd8;
+  border-radius: 0.5rem;
+  color: #1d1d1f;
+}
+
+.availability-page__notice p {
+  margin: 0;
+}
+
+.availability-page__notice--danger {
+  border-color: #b3261e;
+  color: #b3261e;
+}
+
+.availability-page__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin-top: 0.75rem;
+}
+
+.availability-page__section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.availability-page__section-title {
+  margin: 0;
+  font-size: 1.125rem;
+  color: #1d1d1f;
+}
+
+@media (min-width: 48rem) {
+  .availability-page__header {
+    padding: 1.25rem;
+  }
+
+  .availability-page__title {
+    font-size: 1.75rem;
+  }
+}
