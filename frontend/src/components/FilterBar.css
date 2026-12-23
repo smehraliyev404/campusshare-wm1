@@ -1,0 +1,152 @@
+.filter-bar {
+  background: #ffffff;
+  border: 1px solid #dcdcd8;
+  border-radius: 0.5rem;
+  padding: 1rem;
+  margin-bottom: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+}
+
+.filter-bar__grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+}
+
+.filter-bar__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.filter-bar__label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #1d1d1f;
+}
+
+.filter-bar__input {
+  width: 100%;
+  min-width: 0;
+  padding: 0.4375rem 0.625rem;
+  font: inherit;
+  font-size: 0.9375rem;
+  color: #1d1d1f;
+  background: #ffffff;
+  border: 1px solid #dcdcd8;
+  border-radius: 0.375rem;
+}
+
+.filter-bar__dates {
+  border: 1px solid #dcdcd8;
+  border-radius: 0.375rem;
+  padding: 0.625rem 0.75rem 0.75rem;
+  margin: 0;
+}
+
+.filter-bar__legend {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #5f6368;
+  padding: 0 0.25rem;
+}
+
+.filter-bar__dates-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+}
+
+.filter-bar__controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid #dcdcd8;
+}
+
+.filter-bar__checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9375rem;
+  color: #1d1d1f;
+  cursor: pointer;
+}
+
+.filter-bar__sort-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.filter-bar__reset {
+  padding: 0.5rem 0.875rem;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #0b6e4f;
+  background: #ffffff;
+  border: 1px solid #0b6e4f;
+  border-radius: 0.375rem;
+  cursor: pointer;
+}
+
+.filter-bar__reset:hover {
+  background: #0b6e4f;
+  color: #ffffff;
+}
+
+.filter-bar__error {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+  color: #b3261e;
+  background: #f7f7f5;
+  border: 1px solid #b3261e;
+  border-radius: 0.375rem;
+}
+
+@media (min-width: 48rem) {
+  .filter-bar__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .filter-bar__field--wide {
+    grid-column: span 2;
+  }
+
+  .filter-bar__dates-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .filter-bar__controls {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+  }
+
+  .filter-bar__sort-group {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-end;
+  }
+
+  .filter-bar__field--inline {
+    min-width: 9rem;
+  }
+}
+
+@media (min-width: 64rem) {
+  .filter-bar__grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .filter-bar__field--wide {
+    grid-column: span 3;
+  }
+}
