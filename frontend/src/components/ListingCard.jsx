@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { formatAZN } from '../utils/money.js'
+import FavouriteButton from './FavouriteButton.jsx'
 import './ListingCard.css'
 
 const API_ORIGIN = import.meta.env.VITE_API_URL || 'http://127.0.0.1:3001'
@@ -27,6 +28,8 @@ export default function ListingCard({ listing, categoryName, actions }) {
   const isAvailable = Boolean(listing.requestable && listing.availableQuantity > 0)
   const maxDays = attributes.maxRentalDays
   const maxDaysLabel = maxDays ? 'Up to ' + maxDays + (maxDays === 1 ? ' day' : ' days') : null
+  const cardActions =
+    actions !== undefined ? actions : <FavouriteButton listingId={listing.id} />
 
   return (
     <article className="listing-card">
@@ -54,7 +57,7 @@ export default function ListingCard({ listing, categoryName, actions }) {
               {isAvailable ? 'Available (' + listing.availableQuantity + ')' : 'Unavailable'}
             </span>
           </div>
-          {actions && <div className="listing-card__actions">{actions}</div>}
+          {cardActions && <div className="listing-card__actions">{cardActions}</div>}
         </div>
 
         <h2 className="listing-card__title">
