@@ -3,12 +3,15 @@ import { useCurrentUser } from '../hooks/useCurrentUser.js'
 import { useAsync } from '../hooks/useAsync.js'
 import { getUser } from '../api/users.js'
 import { getListings } from '../api/listings.js'
+import { getAllReviews } from '../api/reviews.js'
 import { formatAZN } from '../utils/money.js'
 import { formatDate } from '../utils/dates.js'
 import { resolveImageUrl } from '../utils/images.js'
 import Loading from '../components/Loading.jsx'
 import ErrorMessage from '../components/ErrorMessage.jsx'
 import EmptyState from '../components/EmptyState.jsx'
+import RatingSummary from '../components/RatingSummary.jsx'
+import ReviewList from '../components/ReviewList.jsx'
 import NotFoundPage from './NotFoundPage.jsx'
 import './PublicProfilePage.css'
 
@@ -24,11 +27,13 @@ function initials(name) {
 
 export default function PublicProfilePage() {
   const { id } = useParams()
-  const { currentUserId } = useCurrentUser()
+  const { currentUserId, users } = useCurrentUser()
 
   const userRequest = useAsync(() => getUser(id), [id])
   // only active listings: inactive and archived ones can't be requested (the backend's default status filter)
   const listingsRequest = useAsync(() => getListings({ providerId: id, limit: 100 }), [id])
+  // all pages, because the average needs every review
+  const reviewsRequest = useAsync(() => getAllReviews({ providerId: id }), [id])
 
   if (userRequest.error && userRequest.error.status === 404) {
     return <NotFoundPage message="This user does not exist." />
@@ -74,6 +79,30 @@ export default function PublicProfilePage() {
           </li>
         ))}
       </ul>
+    )
+  }
+
+  // reviews only have authorId, the names come from the users we already loaded
+  const authorNames = {}
+  for (const person of users) {
+    authorNames[person.id] = person.name
+  }
+
+  let reviewsContent
+  if (reviewsRequest.error) {
+    reviewsContent = <ErrorMessage error={reviewsRequest.error} onRetry={reviewsRequest.reload} />
+  } else if (reviewsRequest.loading || !reviewsRequest.data) {
+    reviewsContent = <Loading text="Loading reviews..." />
+  } else if (reviewsRequest.data.length === 0) {
+    reviewsContent = (
+      <EmptyState title="No reviews yet">Nobody has reviewed {user.name}'s resources yet.</EmptyState>
+    )
+  } else {
+    reviewsContent = (
+      <div className="public-profile__reviews">
+        <RatingSummary reviews={reviewsRequest.data} />
+        <ReviewList reviews={reviewsRequest.data} authorNames={authorNames} />
+      </div>
     )
   }
 
@@ -133,6 +162,14 @@ export default function PublicProfilePage() {
 
       <h2>Listings</h2>
       {listingsContent}
+
+      {/* only providers can receive reviews */}
+      {isProvider && (
+        <>
+          <h2>Reviews received</h2>
+          {reviewsContent}
+        </>
+      )}
     </section>
   )
 }

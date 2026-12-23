@@ -94,6 +94,12 @@
   font-size: 0.875rem;
 }
 
+.public-profile__reviews {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
 @media (min-width: 48rem) {
   .public-profile__details {
     grid-template-columns: repeat(2, 1fr);
