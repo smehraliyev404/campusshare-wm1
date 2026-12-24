@@ -1,0 +1,35 @@
+.my-profile {
+  max-width: 40rem;
+}
+
+.my-profile__identity {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+  margin: 1rem 0 0;
+  padding: 1rem;
+  background: #ffffff;
+  border: 1px solid #dcdcd8;
+  border-radius: 0.5rem;
+}
+
+.my-profile__identity dt {
+  color: #5f6368;
+  font-size: 0.875rem;
+}
+
+.my-profile__identity dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.my-profile__note {
+  color: #5f6368;
+  font-size: 0.875rem;
+}
+
+@media (min-width: 48rem) {
+  .my-profile__identity {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}

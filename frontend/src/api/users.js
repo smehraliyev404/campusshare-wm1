@@ -30,3 +30,9 @@ export async function getUser(id) {
   const result = await apiRequest('/users/' + id);
   return result.data;
 }
+
+// Save the selected user's own profile. Only the fields in body change.
+export async function updateProfile(userId, body) {
+  const result = await apiRequest('/users/me', { method: 'PATCH', userId, body });
+  return result.data;
+}
