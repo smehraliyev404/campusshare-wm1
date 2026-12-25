@@ -26,6 +26,23 @@ const EMPTY_VALUES = {
   images: '',
 }
 
+// listing from the API -> form values, the opposite of toBody
+function toValues(listing) {
+  return {
+    title: listing.title,
+    description: listing.description,
+    categoryId: listing.categoryId,
+    isFree: listing.price === 0,
+    price: listing.price === 0 ? '' : (listing.price / 100).toFixed(2),
+    quantity: String(listing.quantity),
+    condition: listing.attributes.condition,
+    maxRentalDays: String(listing.attributes.maxRentalDays),
+    collectionLocation: listing.attributes.collectionLocation,
+    restrictions: listing.attributes.restrictions || '',
+    images: listing.images.join('\n'),
+  }
+}
+
 // the textarea has one link per line
 function toImageList(text) {
   return text
@@ -121,6 +138,23 @@ function validate(values) {
   return errors
 }
 
+// Error from the API -> messages under the fields, or null if it is not about one field
+function toFieldErrors(error) {
+  // 422: details says which field the backend rejected, e.g. { price: 'Invalid value.' }
+  if (error.status === 422 && error.details) return error.details
+
+  // these two can only happen when editing
+  if (error.code === 'AVAILABILITY_CAPACITY') {
+    return {
+      quantity: 'An availability period offers more units than this. Lower its capacity first.',
+    }
+  }
+  if (error.code === 'ACTIVE_TRANSACTIONS_EXIST') {
+    return { maxRentalDays: 'An open request or rental is longer than this.' }
+  }
+  return null
+}
+
 // label + input + hint + error. The input itself comes in as children
 function Field({ id, label, hint, error, children }) {
   return (
@@ -133,9 +167,10 @@ function Field({ id, label, hint, error, children }) {
   )
 }
 
+// listing: the one to edit, without it the form starts empty.
 // onSave(body): sends the listing to the API. The page decides what happens after that
-export default function ListingForm({ categories, onSave }) {
-  const [values, setValues] = useState(EMPTY_VALUES)
+export default function ListingForm({ categories, listing, onSave }) {
+  const [values, setValues] = useState(listing ? toValues(listing) : EMPTY_VALUES)
   const [errors, setErrors] = useState({})
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState(null)
@@ -161,9 +196,9 @@ export default function ListingForm({ categories, onSave }) {
     try {
       await onSave(toBody(values))
     } catch (error) {
-      // 422: details says which field the backend rejected, e.g. { price: 'Invalid value.' }
-      if (error.status === 422 && error.details) {
-        setErrors(error.details)
+      const fieldErrors = toFieldErrors(error)
+      if (fieldErrors) {
+        setErrors(fieldErrors)
         setSaveError(new Error('Some fields were not accepted. Check the messages above.'))
       } else {
         setSaveError(error)
@@ -171,6 +206,8 @@ export default function ListingForm({ categories, onSave }) {
       setSaving(false)
     }
   }
+
+  const submitText = listing ? 'Save changes' : 'Create listing'
 
   return (
     <form className="listing-form" onSubmit={handleSubmit} noValidate>
@@ -299,7 +336,7 @@ export default function ListingForm({ categories, onSave }) {
 
       <div className="listing-form__actions">
         <button type="submit" className="listing-form__submit" disabled={saving}>
-          {saving ? 'Saving...' : 'Create listing'}
+          {saving ? 'Saving...' : submitText}
         </button>
         <Link to="/my-listings">Cancel</Link>
       </div>
