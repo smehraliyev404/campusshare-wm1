@@ -12,6 +12,12 @@ export async function getListing(id) {
   return result.data;
 }
 
+// Create a listing. The backend sets the owner (from userId) and the active status.
+export async function createListing(userId, body) {
+  const result = await apiRequest('/listings', { method: 'POST', userId, body });
+  return result.data;
+}
+
 // Change fields of my own listing, e.g. { status: 'inactive' }. Fields not in body stay the same.
 export async function updateListing(userId, id, body) {
   const result = await apiRequest('/listings/' + id, { method: 'PATCH', userId, body });
