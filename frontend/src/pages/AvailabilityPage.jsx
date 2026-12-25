@@ -1,9 +1,15 @@
+import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { getAvailability } from '../api/availability.js'
+import {
+  createAvailability,
+  getAvailability,
+  updateAvailability,
+} from '../api/availability.js'
 import { getListing } from '../api/listings.js'
 import { useAsync } from '../hooks/useAsync.js'
 import { useCurrentUser } from '../hooks/useCurrentUser.js'
 import { formatAZN } from '../utils/money.js'
+import AvailabilityForm from '../components/AvailabilityForm.jsx'
 import AvailabilityList from '../components/AvailabilityList.jsx'
 import Loading from '../components/Loading.jsx'
 import ErrorMessage from '../components/ErrorMessage.jsx'
@@ -17,10 +23,16 @@ function formatStatus(status) {
 
 export default function AvailabilityPage() {
   const { id } = useParams()
-  const { currentUser } = useCurrentUser()
+  const { currentUser, currentUserId } = useCurrentUser()
 
   const listingRequest = useAsync(() => getListing(id), [id])
   const availabilityRequest = useAsync(() => getAvailability(id), [id])
+
+  const [editingPeriod, setEditingPeriod] = useState(null)
+  const [formResetCount, setFormResetCount] = useState(0)
+  const [submitting, setSubmitting] = useState(false)
+  const [formError, setFormError] = useState(null)
+  const [successMessage, setSuccessMessage] = useState('')
 
   function handleRetry() {
     if (listingRequest.error || !listingRequest.data) {
@@ -28,6 +40,42 @@ export default function AvailabilityPage() {
     }
     if (availabilityRequest.error || !availabilityRequest.data) {
       availabilityRequest.reload()
+    }
+  }
+
+  function handleStartEdit(period) {
+    setEditingPeriod(period)
+    setFormError(null)
+    setSuccessMessage('')
+    window.scrollTo(0, 0)
+  }
+
+  function handleCancelEdit() {
+    setEditingPeriod(null)
+    setFormError(null)
+  }
+
+  async function handleFormSubmit(body) {
+    setSubmitting(true)
+    setFormError(null)
+    setSuccessMessage('')
+
+    try {
+      if (editingPeriod) {
+        await updateAvailability(currentUserId, editingPeriod.id, body)
+        setEditingPeriod(null)
+        setSuccessMessage('Availability period updated.')
+      } else {
+        await createAvailability(currentUserId, id, body)
+        setFormResetCount((count) => count + 1)
+        setSuccessMessage('Availability period added.')
+      }
+      availabilityRequest.reload()
+      listingRequest.reload()
+    } catch (error) {
+      setFormError(error)
+    } finally {
+      setSubmitting(false)
     }
   }
 
@@ -127,11 +175,33 @@ export default function AvailabilityPage() {
         </p>
       )}
 
+      {successMessage && (
+        <p className="availability-page__notice availability-page__notice--success" role="status">
+          {successMessage}
+        </p>
+      )}
+
+      {!isArchived && (
+        <AvailabilityForm
+          key={editingPeriod ? editingPeriod.id : 'new-' + formResetCount}
+          initialPeriod={editingPeriod}
+          maxCapacity={listing.quantity}
+          submitting={submitting}
+          serverError={formError}
+          onSubmit={handleFormSubmit}
+          onCancel={editingPeriod ? handleCancelEdit : null}
+        />
+      )}
+
       <section className="availability-page__section" aria-label="Availability periods">
         <h2 className="availability-page__section-title">
           Availability periods ({periods.length})
         </h2>
-        <AvailabilityList periods={periods} readOnly={isArchived} />
+        <AvailabilityList
+          periods={periods}
+          readOnly={isArchived}
+          onEdit={isArchived ? undefined : handleStartEdit}
+        />
       </section>
     </section>
   )

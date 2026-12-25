@@ -92,6 +92,11 @@
   color: #b3261e;
 }
 
+.availability-page__notice--success {
+  border-color: #0b6e4f;
+  color: #0b6e4f;
+}
+
 .availability-page__links {
   display: flex;
   flex-wrap: wrap;
