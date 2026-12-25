@@ -25,3 +25,12 @@ export async function updateAvailability(userId, periodId, body) {
   });
   return result.data;
 }
+
+// Delete an availability period (backend keeps referenced periods as inactive)
+export async function deleteAvailability(userId, periodId) {
+  const result = await apiRequest('/availability/' + periodId, {
+    method: 'DELETE',
+    userId,
+  });
+  return result.data;
+}

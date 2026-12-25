@@ -6,9 +6,13 @@ export default function AvailabilityList({
   periods,
   readOnly = false,
   busyPeriodId = null,
+  busyAction = null,
+  confirmingDeleteId = null,
   onEdit,
   onToggleStatus,
-  onDelete,
+  onRequestDelete,
+  onConfirmDelete,
+  onCancelDelete,
 }) {
   if (periods.length === 0) {
     return (
@@ -24,7 +28,7 @@ export default function AvailabilityList({
 
   // Copy before sorting so we never mutate the array from props/state
   const sortedPeriods = [...periods].sort((a, b) => a.startDate.localeCompare(b.startDate))
-  const hasActions = !readOnly && Boolean(onEdit || onToggleStatus || onDelete)
+  const hasActions = !readOnly && Boolean(onEdit || onToggleStatus || onRequestDelete)
 
   return (
     <div className="availability-list">
@@ -37,6 +41,7 @@ export default function AvailabilityList({
           : period.availableQuantity + (period.availableQuantity === 1 ? ' unit' : ' units')
         const isBusy = busyPeriodId === period.id
         const isActive = period.status === 'active'
+        const isConfirmingDelete = confirmingDeleteId === period.id
 
         return (
           <article key={period.id} className="availability-list__item">
@@ -103,7 +108,7 @@ export default function AvailabilityList({
               </p>
             )}
 
-            {hasActions && (
+            {hasActions && !isConfirmingDelete && (
               <div className="availability-list__actions">
                 {onEdit && (
                   <button
@@ -122,19 +127,49 @@ export default function AvailabilityList({
                     onClick={() => onToggleStatus(period)}
                     disabled={isBusy}
                   >
-                    {isBusy ? 'Saving...' : isActive ? 'Deactivate' : 'Activate'}
+                    {isBusy && busyAction === 'toggle'
+                      ? 'Saving...'
+                      : isActive
+                        ? 'Deactivate'
+                        : 'Activate'}
                   </button>
                 )}
-                {onDelete && (
+                {onRequestDelete && (
                   <button
                     type="button"
                     className="availability-list__button availability-list__button--danger"
-                    onClick={() => onDelete(period)}
+                    onClick={() => onRequestDelete(period)}
                     disabled={isBusy}
                   >
                     Delete
                   </button>
                 )}
+              </div>
+            )}
+
+            {hasActions && isConfirmingDelete && (
+              <div className="availability-list__confirm" role="region" aria-label="Confirm delete">
+                <p className="availability-list__confirm-text">
+                  Remove this period? Periods referenced by past rentals are kept as inactive.
+                </p>
+                <div className="availability-list__confirm-actions">
+                  <button
+                    type="button"
+                    className="availability-list__button availability-list__button--danger-solid"
+                    onClick={() => onConfirmDelete(period)}
+                    disabled={isBusy}
+                  >
+                    {isBusy && busyAction === 'delete' ? 'Deleting...' : 'Confirm delete'}
+                  </button>
+                  <button
+                    type="button"
+                    className="availability-list__button"
+                    onClick={onCancelDelete}
+                    disabled={isBusy}
+                  >
+                    Cancel
+                  </button>
+                </div>
               </div>
             )}
           </article>

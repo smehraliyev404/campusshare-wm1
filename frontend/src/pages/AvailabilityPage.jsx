@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import {
   createAvailability,
+  deleteAvailability,
   getAvailability,
   updateAvailability,
 } from '../api/availability.js'
@@ -21,6 +22,28 @@ function formatStatus(status) {
   return status.charAt(0).toUpperCase() + status.slice(1)
 }
 
+// Keep the backend error message while adding guidance for common 409 conflicts
+function formatAvailabilityError(error) {
+  if (!error) return null
+  if (error.code === 'SCHEDULE_CONFLICT') {
+    return {
+      ...error,
+      message:
+        error.message +
+        ' Active periods cannot overlap - adjust the dates, deactivate the conflicting period, or save as inactive.',
+    }
+  }
+  if (error.code === 'ACTIVE_TRANSACTIONS_EXIST') {
+    return {
+      ...error,
+      message:
+        error.message +
+        ' Resolve pending, confirmed, or in-progress rentals before changing or deleting this period.',
+    }
+  }
+  return error
+}
+
 export default function AvailabilityPage() {
   const { id } = useParams()
   const { currentUser, currentUserId } = useCurrentUser()
@@ -32,6 +55,10 @@ export default function AvailabilityPage() {
   const [formResetCount, setFormResetCount] = useState(0)
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState(null)
+  const [actionError, setActionError] = useState(null)
+  const [busyPeriodId, setBusyPeriodId] = useState(null)
+  const [busyAction, setBusyAction] = useState(null)
+  const [confirmingDeleteId, setConfirmingDeleteId] = useState(null)
   const [successMessage, setSuccessMessage] = useState('')
 
   function handleRetry() {
@@ -46,6 +73,8 @@ export default function AvailabilityPage() {
   function handleStartEdit(period) {
     setEditingPeriod(period)
     setFormError(null)
+    setActionError(null)
+    setConfirmingDeleteId(null)
     setSuccessMessage('')
     window.scrollTo(0, 0)
   }
@@ -58,6 +87,7 @@ export default function AvailabilityPage() {
   async function handleFormSubmit(body) {
     setSubmitting(true)
     setFormError(null)
+    setActionError(null)
     setSuccessMessage('')
 
     try {
@@ -73,9 +103,75 @@ export default function AvailabilityPage() {
       availabilityRequest.reload()
       listingRequest.reload()
     } catch (error) {
-      setFormError(error)
+      setFormError(formatAvailabilityError(error))
     } finally {
       setSubmitting(false)
+    }
+  }
+
+  async function handleToggleStatus(period) {
+    const nextStatus = period.status === 'active' ? 'inactive' : 'active'
+    setBusyPeriodId(period.id)
+    setBusyAction('toggle')
+    setActionError(null)
+    setFormError(null)
+    setConfirmingDeleteId(null)
+    setSuccessMessage('')
+
+    try {
+      await updateAvailability(currentUserId, period.id, { status: nextStatus })
+      if (editingPeriod && editingPeriod.id === period.id) {
+        setEditingPeriod(null)
+      }
+      setSuccessMessage(
+        nextStatus === 'active'
+          ? 'Availability period activated.'
+          : 'Availability period deactivated.'
+      )
+      availabilityRequest.reload()
+      listingRequest.reload()
+    } catch (error) {
+      setActionError(formatAvailabilityError(error))
+    } finally {
+      setBusyPeriodId(null)
+      setBusyAction(null)
+    }
+  }
+
+  function handleRequestDelete(period) {
+    setConfirmingDeleteId(period.id)
+    setActionError(null)
+    setSuccessMessage('')
+  }
+
+  function handleCancelDelete() {
+    setConfirmingDeleteId(null)
+  }
+
+  async function handleConfirmDelete(period) {
+    setBusyPeriodId(period.id)
+    setBusyAction('delete')
+    setActionError(null)
+    setFormError(null)
+    setSuccessMessage('')
+
+    try {
+      await deleteAvailability(currentUserId, period.id)
+      setConfirmingDeleteId(null)
+      if (editingPeriod && editingPeriod.id === period.id) {
+        setEditingPeriod(null)
+      }
+      setSuccessMessage(
+        'Availability period deleted. Periods referenced by past rentals are preserved as inactive.'
+      )
+      availabilityRequest.reload()
+      listingRequest.reload()
+    } catch (error) {
+      setConfirmingDeleteId(null)
+      setActionError(formatAvailabilityError(error))
+    } finally {
+      setBusyPeriodId(null)
+      setBusyAction(null)
     }
   }
 
@@ -185,6 +281,7 @@ export default function AvailabilityPage() {
         <AvailabilityForm
           key={editingPeriod ? editingPeriod.id : 'new-' + formResetCount}
           initialPeriod={editingPeriod}
+          existingPeriods={periods}
           maxCapacity={listing.quantity}
           submitting={submitting}
           serverError={formError}
@@ -197,10 +294,18 @@ export default function AvailabilityPage() {
         <h2 className="availability-page__section-title">
           Availability periods ({periods.length})
         </h2>
+        {actionError && <ErrorMessage error={actionError} />}
         <AvailabilityList
           periods={periods}
           readOnly={isArchived}
+          busyPeriodId={busyPeriodId}
+          busyAction={busyAction}
+          confirmingDeleteId={confirmingDeleteId}
           onEdit={isArchived ? undefined : handleStartEdit}
+          onToggleStatus={isArchived ? undefined : handleToggleStatus}
+          onRequestDelete={isArchived ? undefined : handleRequestDelete}
+          onConfirmDelete={isArchived ? undefined : handleConfirmDelete}
+          onCancelDelete={handleCancelDelete}
         />
       </section>
     </section>

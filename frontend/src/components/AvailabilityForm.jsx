@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { rentalDays, todayISO } from '../utils/dates.js'
+import { formatDate, rentalDays, todayISO } from '../utils/dates.js'
 import ErrorMessage from './ErrorMessage.jsx'
 import './AvailabilityForm.css'
 
 export default function AvailabilityForm({
   initialPeriod = null,
+  existingPeriods = [],
   maxCapacity,
   submitting = false,
   serverError = null,
@@ -26,6 +27,18 @@ export default function AvailabilityForm({
   // Derived during render: inclusive duration preview when both dates form a valid range
   const durationDays =
     startDate && endDate && endDate >= startDate ? rentalDays(startDate, endDate) : null
+
+  // Derived during render: warn if an active period overlaps another active period
+  const overlappingPeriod =
+    status === 'active' && startDate && endDate && endDate >= startDate
+      ? existingPeriods.find(
+          (other) =>
+            other.status === 'active' &&
+            (!initialPeriod || other.id !== initialPeriod.id) &&
+            other.startDate <= endDate &&
+            startDate <= other.endDate
+        )
+      : null
 
   function clearFieldError(name) {
     if (fieldErrors[name]) {
@@ -194,6 +207,14 @@ export default function AvailabilityForm({
       {durationDays && (
         <p className="availability-form__hint">
           Inclusive period length: {durationDays} {durationDays === 1 ? 'day' : 'days'}.
+        </p>
+      )}
+
+      {overlappingPeriod && (
+        <p className="availability-form__warning" role="alert">
+          Overlaps active period {formatDate(overlappingPeriod.startDate)} to{' '}
+          {formatDate(overlappingPeriod.endDate)}. Active periods cannot overlap; choose
+          different dates or save as inactive.
         </p>
       )}
 
