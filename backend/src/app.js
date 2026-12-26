@@ -1,5 +1,6 @@
 import { catalogRoutes } from './catalog.js';
 import { transactionRoutes } from './transactions.js';
+import { messagingRoutes } from './messaging.js';
 import { fileURLToPath } from 'node:url';
 import { generateSeed } from '../seeds/generate.js';
 import swagger from 'swagger-ui-express';
@@ -35,6 +36,7 @@ export async function createApp({ settings = config(), clock = () => new Date(),
   }));
   app.use('/api', catalogRoutes({ store, scenario, clock, timezone, identity }));
   app.use('/api', transactionRoutes({ store, scenario, clock, timezone, identity }));
+  app.use('/api', messagingRoutes({ store, clock, identity }));
   app.use((_req, _res, next) => next(new ApiError(404, 'NOT_FOUND', 'Route not found.')));
   app.use((error, _req, res, _next) => {
     const problem = error instanceof ApiError ? error :

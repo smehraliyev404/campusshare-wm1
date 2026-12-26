@@ -23,6 +23,7 @@ export async function persist(file, data) {
 export function emptyData(scenario, clock) {
   return { metadata: { scenario, schemaVersion: 1, initializedAt: clock().toISOString() },
     users: [], categories: [], listings: [], availability: [], transactions: [], reviews: [],
+    conversations: [], messages: [],
     ...(scenario === 'skill-swap' ? { skills: [] } : {}) };
 }
 
@@ -34,6 +35,11 @@ export async function openStore({ file, scenario, clock, seed = emptyData, save 
     if (error.code !== 'ENOENT') throw new Error('Cannot load data file: ' + file, { cause: error });
     committed = seed(scenario, clock);
     await save(file, committed);
+  }
+  // Data files from before messaging don't have these two lists yet
+  if (committed?.metadata) {
+    committed.conversations ??= [];
+    committed.messages ??= [];
   }
   if (committed?.metadata?.schemaVersion !== 1 || committed.metadata.scenario !== scenario ||
       !Number.isFinite(Date.parse(committed.metadata.initializedAt)) ||
@@ -65,7 +71,7 @@ export async function openStore({ file, scenario, clock, seed = emptyData, save 
 
 
 function validateReferences(db, file) {
-  const collections = ['users', 'categories', 'listings', 'availability', 'transactions', 'reviews'];
+  const collections = ['users', 'categories', 'listings', 'availability', 'transactions', 'reviews', 'conversations', 'messages'];
   if (db.metadata.scenario === 'skill-swap') collections.push('skills');
   const indexes = {};
   const incompatible = (collection, reason) => { throw new Error('Incompatible data file: ' + file + ' (' + collection + ': ' + reason + ')'); };
@@ -106,5 +112,19 @@ function validateReferences(db, file) {
       incompatible('reviews', 'invalid or duplicate transaction relationship');
     }
     reviewed.add(row.transactionId);
+  }
+  for (const row of db.conversations) {
+    const transaction = indexes.transactions.get(row.transactionId);
+    if (indexes.listings.get(row.listingId)?.providerId !== row.providerId || !indexes.users.has(row.consumerId) ||
+        row.consumerId === row.providerId || row.transactionId !== null &&
+        (transaction?.listingId !== row.listingId || transaction.consumerId !== row.consumerId)) {
+      incompatible('conversations', 'invalid listing, transaction or participants');
+    }
+  }
+  for (const row of db.messages) {
+    const conversation = indexes.conversations.get(row.conversationId);
+    if (!conversation || ![conversation.consumerId, conversation.providerId].includes(row.senderId)) {
+      incompatible('messages', 'unknown conversation or sender');
+    }
   }
 }
