@@ -10,6 +10,7 @@ import { useCurrentUser } from '../hooks/useCurrentUser.js'
 import Loading from '../components/Loading.jsx'
 import ErrorMessage from '../components/ErrorMessage.jsx'
 import EmptyState from '../components/EmptyState.jsx'
+import FavouriteButton from '../components/FavouriteButton.jsx'
 import RatingSummary from '../components/RatingSummary.jsx'
 import ReviewList from '../components/ReviewList.jsx'
 import NotFoundPage from './NotFoundPage.jsx'
@@ -211,7 +212,10 @@ export default function ListingDetailsPage() {
           </div>
           <h1 className="listing-details__title">{listing.title}</h1>
         </div>
-        <p className="listing-details__price">{priceLabel}</p>
+        <div className="listing-details__header-aside">
+          <p className="listing-details__price">{priceLabel}</p>
+          <FavouriteButton listingId={listing.id} />
+        </div>
       </header>
 
       {statusBanner && (
