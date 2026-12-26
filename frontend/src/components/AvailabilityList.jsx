@@ -5,6 +5,7 @@ import './AvailabilityList.css'
 export default function AvailabilityList({
   periods,
   readOnly = false,
+  disabled = false,
   busyPeriodId = null,
   busyAction = null,
   confirmingDeleteId = null,
@@ -39,7 +40,8 @@ export default function AvailabilityList({
         const availableLabel = period.expired
           ? '0 units (expired)'
           : period.availableQuantity + (period.availableQuantity === 1 ? ' unit' : ' units')
-        const isBusy = busyPeriodId === period.id
+        const isRowBusy = busyPeriodId === period.id
+        const isActionDisabled = disabled || Boolean(busyPeriodId)
         const isActive = period.status === 'active'
         const isConfirmingDelete = confirmingDeleteId === period.id
 
@@ -115,7 +117,7 @@ export default function AvailabilityList({
                     type="button"
                     className="availability-list__button"
                     onClick={() => onEdit(period)}
-                    disabled={isBusy}
+                    disabled={isActionDisabled}
                   >
                     Edit
                   </button>
@@ -125,9 +127,9 @@ export default function AvailabilityList({
                     type="button"
                     className="availability-list__button"
                     onClick={() => onToggleStatus(period)}
-                    disabled={isBusy}
+                    disabled={isActionDisabled}
                   >
-                    {isBusy && busyAction === 'toggle'
+                    {isRowBusy && busyAction === 'toggle'
                       ? 'Saving...'
                       : isActive
                         ? 'Deactivate'
@@ -139,7 +141,7 @@ export default function AvailabilityList({
                     type="button"
                     className="availability-list__button availability-list__button--danger"
                     onClick={() => onRequestDelete(period)}
-                    disabled={isBusy}
+                    disabled={isActionDisabled}
                   >
                     Delete
                   </button>
@@ -157,15 +159,15 @@ export default function AvailabilityList({
                     type="button"
                     className="availability-list__button availability-list__button--danger-solid"
                     onClick={() => onConfirmDelete(period)}
-                    disabled={isBusy}
+                    disabled={isActionDisabled}
                   >
-                    {isBusy && busyAction === 'delete' ? 'Deleting...' : 'Confirm delete'}
+                    {isRowBusy && busyAction === 'delete' ? 'Deleting...' : 'Confirm delete'}
                   </button>
                   <button
                     type="button"
                     className="availability-list__button"
                     onClick={onCancelDelete}
-                    disabled={isBusy}
+                    disabled={isActionDisabled}
                   >
                     Cancel
                   </button>

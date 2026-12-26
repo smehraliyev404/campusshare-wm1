@@ -61,6 +61,8 @@ export default function AvailabilityPage() {
   const [confirmingDeleteId, setConfirmingDeleteId] = useState(null)
   const [successMessage, setSuccessMessage] = useState('')
 
+  const isAnyActionBusy = submitting || Boolean(busyPeriodId)
+
   function handleRetry() {
     if (listingRequest.error || !listingRequest.data) {
       listingRequest.reload()
@@ -85,6 +87,7 @@ export default function AvailabilityPage() {
   }
 
   async function handleFormSubmit(body) {
+    if (isAnyActionBusy) return
     setSubmitting(true)
     setFormError(null)
     setActionError(null)
@@ -110,6 +113,7 @@ export default function AvailabilityPage() {
   }
 
   async function handleToggleStatus(period) {
+    if (isAnyActionBusy) return
     const nextStatus = period.status === 'active' ? 'inactive' : 'active'
     setBusyPeriodId(period.id)
     setBusyAction('toggle')
@@ -149,6 +153,7 @@ export default function AvailabilityPage() {
   }
 
   async function handleConfirmDelete(period) {
+    if (isAnyActionBusy) return
     setBusyPeriodId(period.id)
     setBusyAction('delete')
     setActionError(null)
@@ -189,7 +194,7 @@ export default function AvailabilityPage() {
     )
   }
 
-  if (listingRequest.loading || availabilityRequest.loading || !listingRequest.data) {
+  if (!listingRequest.data || !availabilityRequest.data) {
     return (
       <section className="availability-page">
         <h1 className="availability-page__title">Manage availability</h1>
@@ -263,11 +268,15 @@ export default function AvailabilityPage() {
         </p>
       )}
 
-      {(listing.overdue || listing.commitmentConflict) && (
+      {listing.overdue && (
         <p className="availability-page__notice availability-page__notice--danger" role="alert">
-          {listing.overdue
-            ? 'This listing has an overdue unreturned rental that reduces current availability.'
-            : 'This listing has a capacity conflict across its committed rentals.'}
+          This listing has an overdue unreturned rental that reduces current availability.
+        </p>
+      )}
+
+      {listing.commitmentConflict && (
+        <p className="availability-page__notice availability-page__notice--danger" role="alert">
+          This listing has a capacity conflict across its committed rentals.
         </p>
       )}
 
@@ -284,6 +293,7 @@ export default function AvailabilityPage() {
           existingPeriods={periods}
           maxCapacity={listing.quantity}
           submitting={submitting}
+          disabled={Boolean(busyPeriodId)}
           serverError={formError}
           onSubmit={handleFormSubmit}
           onCancel={editingPeriod ? handleCancelEdit : null}
@@ -298,6 +308,7 @@ export default function AvailabilityPage() {
         <AvailabilityList
           periods={periods}
           readOnly={isArchived}
+          disabled={isAnyActionBusy}
           busyPeriodId={busyPeriodId}
           busyAction={busyAction}
           confirmingDeleteId={confirmingDeleteId}

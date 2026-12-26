@@ -8,11 +8,13 @@ export default function AvailabilityForm({
   existingPeriods = [],
   maxCapacity,
   submitting = false,
+  disabled = false,
   serverError = null,
   onSubmit,
   onCancel,
 }) {
   const isEditing = Boolean(initialPeriod)
+  const isFormDisabled = submitting || disabled
   const [startDate, setStartDate] = useState(initialPeriod ? initialPeriod.startDate : '')
   const [endDate, setEndDate] = useState(initialPeriod ? initialPeriod.endDate : '')
   const [capacity, setCapacity] = useState(
@@ -122,7 +124,7 @@ export default function AvailabilityForm({
               clearFieldError('startDate')
               clearFieldError('endDate')
             }}
-            disabled={submitting}
+            disabled={isFormDisabled}
           />
           {startError && (
             <p className="availability-form__error" role="alert">
@@ -145,7 +147,7 @@ export default function AvailabilityForm({
               setEndDate(event.target.value)
               clearFieldError('endDate')
             }}
-            disabled={submitting}
+            disabled={isFormDisabled}
           />
           {endError && (
             <p className="availability-form__error" role="alert">
@@ -170,7 +172,7 @@ export default function AvailabilityForm({
               setCapacity(event.target.value)
               clearFieldError('capacity')
             }}
-            disabled={submitting}
+            disabled={isFormDisabled}
           />
           {capacityError && (
             <p className="availability-form__error" role="alert">
@@ -191,7 +193,7 @@ export default function AvailabilityForm({
               setStatus(event.target.value)
               clearFieldError('status')
             }}
-            disabled={submitting}
+            disabled={isFormDisabled}
           >
             <option value="active">Active</option>
             <option value="inactive">Inactive</option>
@@ -219,7 +221,7 @@ export default function AvailabilityForm({
       )}
 
       <div className="availability-form__actions">
-        <button type="submit" className="availability-form__submit" disabled={submitting}>
+        <button type="submit" className="availability-form__submit" disabled={isFormDisabled}>
           {submitting
             ? 'Saving...'
             : isEditing
@@ -231,7 +233,7 @@ export default function AvailabilityForm({
             type="button"
             className="availability-form__cancel"
             onClick={onCancel}
-            disabled={submitting}
+            disabled={isFormDisabled}
           >
             Cancel
           </button>
