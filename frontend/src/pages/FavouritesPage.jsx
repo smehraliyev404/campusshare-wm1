@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getCategories } from '../api/categories.js'
 import { getListing } from '../api/listings.js'
@@ -65,6 +66,15 @@ export default function FavouritesPage() {
 
   const categoriesRequest = useAsync(getCategories, [])
 
+  const [cached, setCached] = useState({ userId: currentUser.id, items: [] })
+  const nextCachedItems =
+    cached.userId !== currentUser.id
+      ? favouritesRequest.data || []
+      : favouritesRequest.data || cached.items
+  if (cached.userId !== currentUser.id || cached.items !== nextCachedItems) {
+    setCached({ userId: currentUser.id, items: nextCachedItems })
+  }
+
   function handleRetry() {
     favouritesRequest.reload()
     if (categoriesRequest.error || !categoriesRequest.data) {
@@ -78,7 +88,10 @@ export default function FavouritesPage() {
     categoryNames[category.id] = category.name
   }
 
-  const items = favouritesRequest.data || []
+  const cachedItems = cached.userId === currentUser.id ? cached.items : []
+  const items =
+    favouritesRequest.data ||
+    cachedItems.filter((item) => favouriteIds.includes(item.id))
   const warningCount = items.filter(
     (item) => item.missing || (item.listing && getListingWarning(item.listing) !== null)
   ).length
@@ -95,7 +108,7 @@ export default function FavouritesPage() {
     )
   } else if (favouritesRequest.error) {
     content = <ErrorMessage error={favouritesRequest.error} onRetry={handleRetry} />
-  } else if (favouritesRequest.loading) {
+  } else if (favouritesRequest.loading && items.length === 0) {
     content = <Loading text="Loading saved listings..." />
   } else {
     const countLabel =
@@ -168,6 +181,7 @@ export default function FavouritesPage() {
                 <ListingCard
                   listing={item.listing}
                   categoryName={categoryNames[item.listing.categoryId]}
+                  actions={warning ? null : undefined}
                 />
               </div>
             )

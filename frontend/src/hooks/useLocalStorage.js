@@ -20,8 +20,13 @@ export function useLocalStorage(key, initialValue) {
     value: readStoredValue(key, initialValue),
   }))
 
-  // Derived during render: when `key` changes, never expose the previous key's value
-  const value = entry.key === key ? entry.value : readStoredValue(key, initialValue)
+  // Sync state once when `key` changes without remounting so we never expose
+  // the previous key's value or re-parse localStorage on subsequent renders.
+  let value = entry.value
+  if (entry.key !== key) {
+    value = readStoredValue(key, initialValue)
+    setEntry({ key, value })
+  }
 
   useEffect(() => {
     if (!key) return undefined
@@ -48,10 +53,10 @@ export function useLocalStorage(key, initialValue) {
     if (key) {
       try {
         localStorage.setItem(key, JSON.stringify(resolved))
+        window.dispatchEvent(new CustomEvent(STORAGE_EVENT, { detail: { key } }))
       } catch {
         // Ignore storage quota or private-mode errors
       }
-      window.dispatchEvent(new CustomEvent(STORAGE_EVENT, { detail: { key } }))
     }
 
     setEntry({ key, value: resolved })
