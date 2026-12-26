@@ -1,0 +1,62 @@
+.my-listings {
+  max-width: 48rem;
+}
+
+.my-listings__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.my-listings__header h1 {
+  margin: 0;
+}
+
+.my-listings__add {
+  padding: 0.5rem 1rem;
+  color: #ffffff;
+  text-decoration: none;
+  background: #0b6e4f;
+  border-radius: 0.375rem;
+}
+
+.my-listings__add:hover {
+  background: #095c42;
+}
+
+.my-listings__tabs {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.my-listings__tab {
+  padding: 0.375rem 0.875rem;
+  font: inherit;
+  color: #1d1d1f;
+  background: #ffffff;
+  border: 1px solid #dcdcd8;
+  border-radius: 0.375rem;
+  cursor: pointer;
+}
+
+.my-listings__tab--selected {
+  color: #ffffff;
+  background: #0b6e4f;
+  border-color: #0b6e4f;
+}
+
+.my-listings__message {
+  margin: 0 0 1rem;
+  color: #0b6e4f;
+  font-weight: 500;
+}
+
+.my-listings__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
