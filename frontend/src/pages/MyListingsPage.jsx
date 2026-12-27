@@ -20,9 +20,15 @@ export default function MyListingsPage() {
   const [status, setStatus] = useState('active')
   const [message, setMessage] = useState('')
 
-  // the API returns one status at a time, so every tab is its own request
+  const isProvider = currentUser.roles.includes('provider')
+
+  // the API returns one status at a time, so every tab is its own request.
+  // a consumer has no listings, so nothing is requested for them
   const { data, error, reload } = useAsync(
-    () => getListings({ providerId: currentUserId, status, limit: 100 }),
+    () =>
+      isProvider
+        ? getListings({ providerId: currentUserId, status, limit: 100 })
+        : Promise.resolve(null),
     [currentUserId, status]
   )
 
@@ -36,7 +42,7 @@ export default function MyListingsPage() {
     reload()
   }
 
-  if (!currentUser.roles.includes('provider')) {
+  if (!isProvider) {
     return (
       <section>
         <h1>My listings</h1>

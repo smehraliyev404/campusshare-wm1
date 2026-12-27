@@ -31,6 +31,7 @@ export default function MyListingRow({ listing, userId, onChanged }) {
   const [error, setError] = useState(null)
 
   const isArchived = listing.status === 'archived'
+  const toggleText = listing.status === 'active' ? 'Deactivate' : 'Activate'
 
   async function runAction(action, message) {
     setBusy(true)
@@ -74,7 +75,7 @@ export default function MyListingRow({ listing, userId, onChanged }) {
           <Link to={'/my-listings/' + listing.id + '/edit'}>Edit</Link>
           <Link to={'/my-listings/' + listing.id + '/availability'}>Manage availability</Link>
           <button type="button" className="my-listing__button" onClick={handleToggle} disabled={busy}>
-            {listing.status === 'active' ? 'Deactivate' : 'Activate'}
+            {busy ? 'Saving...' : toggleText}
           </button>
           <button
             type="button"

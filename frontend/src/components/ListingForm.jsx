@@ -76,7 +76,8 @@ function toBody(values) {
 }
 
 function isWholeNumberFromOne(text) {
-  return /^\d+$/.test(text.trim()) && Number(text) >= 1
+  // isSafeInteger: JavaScript can't store longer numbers exactly, and the backend rejects them
+  return /^\d+$/.test(text.trim()) && Number(text) >= 1 && Number.isSafeInteger(Number(text))
 }
 
 // same rules as the backend, so most mistakes are caught before sending
@@ -104,14 +105,16 @@ function validate(values) {
       errors.price = 'Enter a price like 5 or 12.50.'
     } else if (toQepik(values.price) === 0) {
       errors.price = 'For a price of 0, tick "Free to borrow".'
+    } else if (!Number.isSafeInteger(toQepik(values.price))) {
+      errors.price = 'This price is too high.'
     }
   }
 
   if (!isWholeNumberFromOne(values.quantity)) {
-    errors.quantity = 'Enter a whole number, 1 or more.'
+    errors.quantity = 'Enter a valid whole number, 1 or more.'
   }
   if (!isWholeNumberFromOne(values.maxRentalDays)) {
-    errors.maxRentalDays = 'Enter a whole number, 1 or more.'
+    errors.maxRentalDays = 'Enter a valid whole number, 1 or more.'
   }
 
   const collectionLocation = values.collectionLocation.trim()
@@ -179,6 +182,9 @@ export default function ListingForm({ categories, listing, onSave }) {
   function handleChange(event) {
     const { name, type, value, checked } = event.target
     setValues((prev) => ({ ...prev, [name]: type === 'checkbox' ? checked : value }))
+    // the old message is about the old value. The free checkbox decides if a price is needed
+    const field = name === 'isFree' ? 'price' : name
+    setErrors((prev) => ({ ...prev, [field]: undefined }))
   }
 
   async function handleSubmit(event) {
