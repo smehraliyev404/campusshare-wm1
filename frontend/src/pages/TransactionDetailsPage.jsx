@@ -2,10 +2,13 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { getTransaction } from '../api/transactions.js'
 import { getAvailability } from '../api/availability.js'
+import { getReviews } from '../api/reviews.js'
 import { useAsync } from '../hooks/useAsync.js'
 import { useCurrentUser } from '../hooks/useCurrentUser.js'
 import StatusBadge from '../components/StatusBadge.jsx'
+import StarRating from '../components/StarRating.jsx'
 import TransactionActions from '../components/TransactionActions.jsx'
+import ReviewForm from '../components/ReviewForm.jsx'
 import Loading from '../components/Loading.jsx'
 import ErrorMessage from '../components/ErrorMessage.jsx'
 import EmptyState from '../components/EmptyState.jsx'
@@ -55,17 +58,29 @@ function getPeriodStatusInfo(period) {
   return { label: 'Available', tone: 'available' }
 }
 
+function getReviewUnavailableMessage(status, isConsumer) {
+  if (status === 'pending' || status === 'confirmed' || status === 'in_progress') {
+    return isConsumer
+      ? 'You can leave a review after the resource is marked returned.'
+      : 'The requester can leave a review after this rental is marked returned.'
+  }
+  return 'Reviews are only available for completed rentals.'
+}
+
 export default function TransactionDetailsPage() {
   const { id } = useParams()
   const { currentUserId, users } = useCurrentUser()
   const [notice, setNotice] = useState(null)
+  const [editingTransactionId, setEditingTransactionId] = useState(null)
 
   const transactionRequest = useAsync(
     () => getTransaction(currentUserId, id),
     [currentUserId, id]
   )
   const transaction = transactionRequest.data
+  const transactionId = transaction ? transaction.id : null
   const listingId = transaction ? transaction.listingId : null
+  const isCompleted = Boolean(transaction && transaction.status === 'completed')
 
   // Fetch the listing's availability periods so capacity updates are visible after status changes
   const availabilityRequest = useAsync(
@@ -73,9 +88,21 @@ export default function TransactionDetailsPage() {
     [listingId]
   )
 
+  // Fetch this rental's review only once the rental is completed
+  const reviewRequest = useAsync(
+    () =>
+      isCompleted
+        ? getReviews({ transactionId, limit: 1 }).then(
+            (result) => result.data[0] || null
+          )
+        : Promise.resolve(null),
+    [transactionId, isCompleted]
+  )
+
   function handleTransactionUpdated(updated) {
     setNotice({
       id: updated.id,
+      tone: 'success',
       text: 'Rental status updated to "' + getStatusLabel(updated.status) + '".',
     })
     transactionRequest.reload()
@@ -86,6 +113,43 @@ export default function TransactionDetailsPage() {
     setNotice(null)
     transactionRequest.reload()
     availabilityRequest.reload()
+  }
+
+  function handleStartEditReview() {
+    if (!transaction) return
+    setNotice(null)
+    setEditingTransactionId(transaction.id)
+  }
+
+  function handleCancelEditReview() {
+    setEditingTransactionId(null)
+  }
+
+  function handleReviewSaved() {
+    const wasEditing = Boolean(reviewRequest.data)
+    setEditingTransactionId(null)
+    if (transaction) {
+      setNotice({
+        id: transaction.id,
+        tone: 'success',
+        text: wasEditing
+          ? 'Your review has been updated.'
+          : 'Your review has been submitted.',
+      })
+    }
+    reviewRequest.reload()
+  }
+
+  function handleDuplicateReview() {
+    setEditingTransactionId(null)
+    if (transaction) {
+      setNotice({
+        id: transaction.id,
+        tone: 'danger',
+        text: 'A review already exists for this rental. Only one review is allowed per completed rental, so the existing review is shown below.',
+      })
+    }
+    reviewRequest.reload()
   }
 
   if (transactionRequest.loading && !transaction) {
@@ -175,7 +239,25 @@ export default function TransactionDetailsPage() {
   const matchingPeriod =
     periods.find((period) => period.id === transaction.availabilityId) || null
   const periodStatus = matchingPeriod ? getPeriodStatusInfo(matchingPeriod) : null
-  const activeNotice = notice && notice.id === transaction.id ? notice.text : null
+  const activeNotice = notice && notice.id === transaction.id ? notice : null
+
+  const existingReview = isCompleted ? reviewRequest.data : null
+  const canEditReview = Boolean(
+    existingReview && existingReview.authorId === currentUserId
+  )
+  const isEditingReview =
+    canEditReview && editingTransactionId === transaction.id
+  const isReviewEdited = Boolean(
+    existingReview &&
+      existingReview.updatedAt &&
+      existingReview.updatedAt !== existingReview.createdAt
+  )
+  const reviewAuthorName = existingReview
+    ? userNames[existingReview.authorId] || existingReview.authorId
+    : null
+  const hasReviewComment = Boolean(
+    existingReview && existingReview.comment && existingReview.comment.trim()
+  )
 
   return (
     <article className="transaction-details">
@@ -210,10 +292,13 @@ export default function TransactionDetailsPage() {
 
       {activeNotice && (
         <div
-          className="transaction-details__banner transaction-details__banner--success"
-          role="status"
+          className={
+            'transaction-details__banner transaction-details__banner--' +
+            activeNotice.tone
+          }
+          role={activeNotice.tone === 'danger' ? 'alert' : 'status'}
         >
-          <p className="transaction-details__banner-title">{activeNotice}</p>
+          <p className="transaction-details__banner-title">{activeNotice.text}</p>
         </div>
       )}
 
@@ -362,6 +447,128 @@ export default function TransactionDetailsPage() {
               Resource details and prices are locked from when this rental request was
               submitted.
             </p>
+          </section>
+
+          <section
+            className="transaction-details__card"
+            aria-labelledby="rental-review-heading"
+          >
+            <h2
+              id="rental-review-heading"
+              className="transaction-details__card-title"
+            >
+              Review
+            </h2>
+
+            {!isCompleted && (
+              <p className="transaction-details__muted">
+                {getReviewUnavailableMessage(transaction.status, isConsumer)}
+              </p>
+            )}
+
+            {isCompleted && reviewRequest.loading && !existingReview && (
+              <Loading text="Loading review..." />
+            )}
+
+            {isCompleted && reviewRequest.error && (
+              <ErrorMessage
+                error={reviewRequest.error}
+                onRetry={reviewRequest.reload}
+              />
+            )}
+
+            {isCompleted &&
+              !reviewRequest.loading &&
+              !reviewRequest.error &&
+              !existingReview &&
+              (isConsumer ? (
+                <ReviewForm
+                  key={'new-' + transaction.id}
+                  transactionId={transaction.id}
+                  currentUserId={currentUserId}
+                  onSaved={handleReviewSaved}
+                  onDuplicate={handleDuplicateReview}
+                />
+              ) : (
+                <p className="transaction-details__muted">
+                  The requester has not left a review for this rental yet. Only the
+                  requester can submit a review.
+                </p>
+              ))}
+
+            {isCompleted &&
+              !reviewRequest.error &&
+              existingReview &&
+              (isEditingReview ? (
+                <ReviewForm
+                  key={existingReview.id + '-' + existingReview.updatedAt}
+                  transactionId={transaction.id}
+                  existingReview={existingReview}
+                  currentUserId={currentUserId}
+                  onSaved={handleReviewSaved}
+                  onCancel={handleCancelEditReview}
+                />
+              ) : (
+                <div className="transaction-details__review">
+                  <div className="transaction-details__review-header">
+                    <div className="transaction-details__review-rating">
+                      <StarRating value={existingReview.rating} />
+                      <span className="transaction-details__review-score">
+                        {existingReview.rating} / 5
+                      </span>
+                    </div>
+                    <p className="transaction-details__review-date">
+                      {formatDate(existingReview.createdAt)}
+                      {isReviewEdited && (
+                        <span className="transaction-details__review-edited">
+                          {' '}
+                          (edited)
+                        </span>
+                      )}
+                    </p>
+                  </div>
+
+                  <p className="transaction-details__review-author">
+                    Reviewed by{' '}
+                    <Link
+                      to={'/users/' + existingReview.authorId}
+                      className="transaction-details__link"
+                    >
+                      {reviewAuthorName}
+                    </Link>
+                    {existingReview.authorId === currentUserId && (
+                      <span className="transaction-details__you"> (You)</span>
+                    )}
+                  </p>
+
+                  {hasReviewComment ? (
+                    <p className="transaction-details__review-comment">
+                      {existingReview.comment}
+                    </p>
+                  ) : (
+                    <p className="transaction-details__muted">
+                      No written comment added.
+                    </p>
+                  )}
+
+                  {canEditReview ? (
+                    <div className="transaction-details__review-actions">
+                      <button
+                        type="button"
+                        className="transaction-details__review-edit-btn"
+                        onClick={handleStartEditReview}
+                        disabled={reviewRequest.loading}
+                      >
+                        Edit review
+                      </button>
+                    </div>
+                  ) : (
+                    <p className="transaction-details__muted">
+                      Only the requester who wrote this review can edit it.
+                    </p>
+                  )}
+                </div>
+              ))}
           </section>
 
           <section
