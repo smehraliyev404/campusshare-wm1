@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { get, ref, id, find, forbidden, conflict, required, fields, query, pageRules, paginate } from './domain.js';
+import { get, ref, id, find, forbidden, conflict, required, fields, query, pageRules, paginate, string } from './domain.js';
 
 // Messages between the consumer and the provider of a listing or a transaction
 export function messagingRoutes({ store, clock, identity }) {
@@ -20,6 +20,9 @@ export function messagingRoutes({ store, clock, identity }) {
     return { user, row };
   };
 
+  // Sent by the other person and not read yet
+  const unread = (message, user) => message.senderId !== user.id && message.readAt === null;
+
   // Oldest first
   const messagesOf = (db, row) => db.messages.filter(message => message.conversationId === row.id)
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
@@ -32,7 +35,7 @@ export function messagingRoutes({ store, clock, identity }) {
       listingTitle: find(db.listings, row.listingId).title,
       otherUser: { id: other.id, name: other.name, avatarUrl: other.avatarUrl },
       lastMessage: messages.at(-1) ?? null,
-      unreadCount: messages.filter(message => message.senderId !== user.id && message.readAt === null).length };
+      unreadCount: messages.filter(message => unread(message, user)).length };
   };
 
   // Consumer and provider come from the listing or the transaction, never from the request body
@@ -80,12 +83,39 @@ export function messagingRoutes({ store, clock, identity }) {
     return paginate(rows, q, 'updatedAt');
   });
 
+  // Must stay above /conversations/:id, or "unread-count" would be taken as an id
+  handle('get', '/conversations/unread-count', (req, db) => {
+    const user = identity(req, db);
+    const mine = db.conversations.filter(row => row.consumerId === user.id || row.providerId === user.id).map(row => row.id);
+    return { unreadCount: db.messages.filter(message => mine.includes(message.conversationId) && unread(message, user)).length };
+  });
+
   handle('get', '/conversations/:id', (req, db) => {
     const { user, row } = participant(req, db);
     return view(db, row, user);
   });
 
   handle('get', '/conversations/:id/messages', (req, db) => messagesOf(db, participant(req, db).row));
+
+  handle('post', '/conversations/:id/messages', (req, db, now) => {
+    const { user, row } = participant(req, db);
+    const { text } = fields(req.body, ['text']);
+    required(typeof text === 'string' && string(text.trim()), 'text');
+    const at = now.toISOString();
+    const message = { id: id('msg'), conversationId: row.id, senderId: user.id, text: text.trim(), createdAt: at, readAt: null };
+    db.messages.push(message);
+    row.updatedAt = at;
+    return message;
+  }, true);
+
+  // Reading is a separate request, because a GET should not change data
+  handle('patch', '/conversations/:id/read', (req, db, now) => {
+    const { user, row } = participant(req, db);
+    for (const message of messagesOf(db, row)) {
+      if (unread(message, user)) message.readAt = now.toISOString();
+    }
+    return view(db, row, user);
+  }, true);
 
   return router;
 }

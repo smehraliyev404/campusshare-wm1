@@ -42,6 +42,9 @@ const derived = { availableQuantity: integer, requestable: bool, expired: bool, 
 const requestInput = { listingId: text, availabilityId: text, quantity: positive, consumerNote: nullable(text),
   requestDetails: object({ ...dates, arrangement, offeredSkillId: text, learningObjectives: text, pickupNote: text }) };
 const reviewInput = { rating, comment: nullable(text) };
+const messageText = { ...text, minLength: 1, maxLength: 2000 };
+const message = object({ id: text, conversationId: text, senderId: text, text: messageText, createdAt: timestamp,
+  readAt: nullable(timestamp) });
 const schemas = {
   Error: object({ error: object({ code: text, message: text, details: { type: 'object', additionalProperties: true } }, ['code', 'message']) }, ['error']),
   User: object({ id: text, ...userInput, email: text, roles: array(choice('consumer', 'provider')), ...audit }),
@@ -57,6 +60,11 @@ const schemas = {
       ...times, skillId: text, durationMinutes: positive, sessionMode, originalPrice: positive, collectionLocation: text, pickupLocation: text }),
     statusHistory: array(object({ status, changedBy: text, changedAt: timestamp, reason: nullable(text) })) }),
   Review: object({ id: text, transactionId: text, listingId: text, authorId: text, providerId: text, ...reviewInput, ...audit }),
+  Conversation: object({ id: text, listingId: text, transactionId: nullable(text), consumerId: text, providerId: text, ...audit,
+    listingTitle: text, otherUser: object({ id: text, name: text, avatarUrl: nullable(text) }),
+    lastMessage: nullable(message), unreadCount: integer }),
+  Message: message,
+  UnreadCount: object({ unreadCount: integer }),
 };
 
 const startDate = '2026-12-20', endDate = '2026-12-22';
@@ -87,6 +95,8 @@ const transactions = requests.map((request, i) => ({ ...request, ...when, id: 't
       { startAt, endAt, ...(i === 1 ? { skillId: 'skl-001', sessionMode: 'online', durationMinutes: 60 } :
         { originalPrice: 1500, pickupLocation: properties[2].pickupLocation }) }) },
   statusHistory: [{ status: 'pending', changedBy: 'usr-021', changedAt: when.createdAt, reason: null }] }));
+const messageExample = { id: 'msg-001', conversationId: 'cnv-001', senderId: 'usr-001', text: 'Yes, after 14:00.',
+  createdAt: when.createdAt, readAt: null };
 const examples = {
   User: { id: 'usr-001', name: 'Aylin Mammadova', roles: ['consumer', 'provider'], attributes: {}, ...when },
   Category: { id: 'cat-001', name: 'Photography', description: 'Photography supplies' },
@@ -94,6 +104,11 @@ const examples = {
   Review: { id: 'rev-001', transactionId: 'txn-001', listingId: 'lst-001', authorId: 'usr-021',
     providerId: 'usr-001', rating: 5, comment: 'Excellent', ...when },
   Check: { available: false, requestedQuantity: 2, availableQuantity: 1, reason: 'INSUFFICIENT_CAPACITY' },
+  Message: messageExample,
+  Conversation: { id: 'cnv-001', listingId: 'lst-001', transactionId: null, consumerId: 'usr-021', providerId: 'usr-001', ...when,
+    listingTitle: 'Camera', otherUser: { id: 'usr-001', name: 'Aylin Mammadova', avatarUrl: null },
+    lastMessage: messageExample, unreadCount: 1 },
+  UnreadCount: { unreadCount: 1 },
 };
 const errors = {
   400: 'BAD_REQUEST', 401: 'USER_REQUIRED, USER_NOT_FOUND', 403: 'FORBIDDEN', 404: 'NOT_FOUND',
@@ -196,6 +211,25 @@ add('post', '/reviews', 'Review a completed transaction', 'Review', { auth: true
   input: { transactionId: 'txn-001', rating: 5, comment: 'Excellent' }, description: 'Consumer only. One review per completed transaction.' });
 add('patch', '/reviews/{id}', 'Edit own review', 'Review', { auth: true, body: object(reviewInput), input: { rating: 4 },
   output: { ...examples.Review, rating: 4 } });
+
+// Messaging (Bonus 3)
+const newConversation = { ...examples.Conversation, lastMessage: null, unreadCount: 0 };
+add('post', '/conversations', 'Start a conversation', 'Conversation', { auth: true,
+  body: { oneOf: [object({ listingId: text }, ['listingId']), object({ transactionId: text }, ['transactionId'])] },
+  input: { listingId: 'lst-001' }, output: newConversation,
+  description: 'Send listingId or transactionId, not both. For a listing the selected user is the consumer and the listing must be active. For a transaction either participant can start. Answers 200 with the existing conversation if there is one already.' });
+paths['/conversations'].post.responses[200] = { ...paths['/conversations'].post.responses[201], description: 'Conversation already exists' };
+add('get', '/conversations', 'Browse own conversations', 'Conversation', { auth: true, list: 'page', filter: { page: page.page, limit: page.limit },
+  description: 'Latest activity first. Conversations without messages are left out.' });
+add('get', '/conversations/unread-count', 'Count own unread messages', 'UnreadCount', { auth: true });
+add('get', '/conversations/{id}', 'Read own conversation', 'Conversation', { auth: true });
+add('get', '/conversations/{id}/messages', 'Read messages of own conversation', 'Message', { auth: true, list: 'many',
+  description: 'Oldest first. Does not mark them as read.' });
+add('post', '/conversations/{id}/messages', 'Send a message', 'Message', { auth: true, body: object({ text: messageText }, ['text']),
+  input: { text: 'Yes, after 14:00.' }, description: 'Participants only. Spaces around the text are removed, 1 to 2000 characters must be left.' });
+add('patch', '/conversations/{id}/read', 'Mark a conversation as read', 'Conversation', { auth: true,
+  output: { ...examples.Conversation, lastMessage: { ...messageExample, readAt: when.updatedAt }, unreadCount: 0 },
+  description: 'No body. Marks the messages of the other participant as read.' });
 
 export const openapi = { openapi: '3.0.3', info: { title: 'WM1 Project 2 API', version: '1.0.0',
   description: 'Local educational API. Prices are integer qapik. Pagination defaults to page 1, limit 20 and descending creation date with ascending ID tie-breaks. Fetch every page for complete statistics and matching.' },
