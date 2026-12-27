@@ -15,7 +15,7 @@ export default function Layout({ children }) {
   if (error) {
     content = <ErrorMessage error={error} onRetry={refreshCurrentUser} />
   } else if (!currentUser) {
-    content = <Loading text="Loading users…" />
+    content = <Loading text="Loading users..." />
   } else {
     // key: switching user gives every page a fresh start, so nothing from the old user stays
     content = <div key={currentUserId}>{children}</div>
@@ -32,7 +32,7 @@ export default function Layout({ children }) {
         </div>
         {currentUser && (
           <p className="layout__user">
-            {currentUser.name} · <span className="layout__roles">{currentUser.roles.join(', ')}</span>
+            {currentUser.name} - <span className="layout__roles">{currentUser.roles.join(', ')}</span>
           </p>
         )}
         <nav className="layout__nav" aria-label="Main">
@@ -50,7 +50,7 @@ export default function Layout({ children }) {
       <main className="layout__main">{content}</main>
 
       <footer className="layout__footer">
-        <p>CampusShare · ADA University</p>
+        <p>CampusShare - ADA University</p>
       </footer>
     </div>
   )

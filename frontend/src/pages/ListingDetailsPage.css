@@ -64,6 +64,14 @@
   overflow-wrap: break-word;
 }
 
+.listing-details__header-aside {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
 .listing-details__price {
   margin: 0;
   font-size: 1.25rem;
@@ -379,6 +387,12 @@
     flex-direction: row;
     align-items: flex-end;
     justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .listing-details__header-aside {
+    flex-shrink: 0;
+    justify-content: flex-end;
   }
 
   .listing-details__top {

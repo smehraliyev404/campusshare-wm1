@@ -3,7 +3,7 @@
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
-// "2026-12-19" → milliseconds at midnight UTC, so time zones and summer time never shift the day
+// "2026-12-19" -> milliseconds at midnight UTC, so time zones and summer time never shift the day
 // slice(0, 10) keeps only the date part, so a full timestamp doesn't break the split
 function toUTC(isoDate) {
   const [year, month, day] = isoDate.slice(0, 10).split('-').map(Number)
@@ -23,7 +23,7 @@ export function todayISO() {
   return now.getFullYear() + '-' + month + '-' + day
 }
 
-// "2026-12-19" or "2026-12-19T09:30:00Z" → "19 Dec 2026"
+// "2026-12-19" or "2026-12-19T09:30:00Z" -> "19 Dec 2026"
 export function formatDate(isoDate) {
   const options = { day: 'numeric', month: 'short', year: 'numeric' }
   if (isoDate.includes('T')) {
