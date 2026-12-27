@@ -34,3 +34,11 @@ export async function deleteAvailability(userId, periodId) {
   });
   return result.data;
 }
+
+// Check whether a specific quantity and inclusive date range can be booked
+export async function checkAvailability(listingId, { quantity, startDate, endDate }) {
+  const result = await apiRequest('/listings/' + listingId + '/availability/check', {
+    query: { quantity, startDate, endDate },
+  });
+  return result.data;
+}
