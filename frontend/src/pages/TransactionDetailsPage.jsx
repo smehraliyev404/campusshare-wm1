@@ -49,6 +49,9 @@ function getPeriodStatusInfo(period) {
   if (period.availableQuantity <= 0) {
     return { label: 'Fully booked', tone: 'danger' }
   }
+  if (!period.requestable) {
+    return { label: 'Unavailable', tone: 'muted' }
+  }
   return { label: 'Available', tone: 'available' }
 }
 
@@ -422,6 +425,7 @@ export default function TransactionDetailsPage() {
             key={transaction.id}
             transaction={transaction}
             currentUserId={currentUserId}
+            refreshing={transactionRequest.loading}
             onUpdated={handleTransactionUpdated}
             onConflict={handleActionConflict}
           />
@@ -474,7 +478,8 @@ export default function TransactionDetailsPage() {
                 </div>
                 <p className="transaction-details__availability-capacity">
                   {matchingPeriod.availableQuantity} of {matchingPeriod.capacity}{' '}
-                  {matchingPeriod.capacity === 1 ? 'unit' : 'units'} currently available
+                  {matchingPeriod.capacity === 1 ? 'unit' : 'units'} (best daily
+                  availability)
                 </p>
                 {matchingPeriod.overdue && (
                   <p className="transaction-details__availability-warning">

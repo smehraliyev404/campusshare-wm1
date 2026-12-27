@@ -72,6 +72,7 @@ function getNoActionsMessage(transaction, currentUserId) {
 export default function TransactionActions({
   transaction,
   currentUserId,
+  refreshing = false,
   onUpdated,
   onConflict,
 }) {
@@ -82,6 +83,7 @@ export default function TransactionActions({
 
   const allowedActions = getAllowedActions(transaction, currentUserId)
   const submitting = submittingStatus !== null
+  const busy = submitting || Boolean(refreshing)
 
   // Derived during render: close a reason form automatically if the status moved on
   const activeReasonAction =
@@ -101,7 +103,7 @@ export default function TransactionActions({
     todayISO() < startDate
 
   async function runTransition(action, reasonText) {
-    if (submitting) return
+    if (busy) return
     setSubmittingStatus(action.status)
     setActionError(null)
 
@@ -128,6 +130,7 @@ export default function TransactionActions({
   }
 
   function handleActionClick(action) {
+    if (busy) return
     setActionError(null)
     if (action.needsReason) {
       setPendingAction(action)
@@ -141,12 +144,12 @@ export default function TransactionActions({
 
   function handleReasonSubmit(event) {
     event.preventDefault()
-    if (!activeReasonAction) return
+    if (!activeReasonAction || busy) return
     runTransition(activeReasonAction, reason)
   }
 
   function handleCancelReason() {
-    if (submitting) return
+    if (busy) return
     setPendingAction(null)
     setReason('')
   }
@@ -177,7 +180,7 @@ export default function TransactionActions({
               <button
                 key={action.status}
                 type="button"
-                disabled={submitting}
+                disabled={busy}
                 className={
                   'transaction-actions__btn transaction-actions__btn--' + action.variant
                 }
@@ -215,7 +218,7 @@ export default function TransactionActions({
                 maxLength={500}
                 value={reason}
                 onChange={(event) => setReason(event.target.value)}
-                disabled={submitting}
+                disabled={busy}
                 placeholder={
                   activeReasonAction.status === 'rejected'
                     ? 'Explain why this request cannot be approved...'
@@ -225,7 +228,7 @@ export default function TransactionActions({
               <div className="transaction-actions__form-actions">
                 <button
                   type="submit"
-                  disabled={submitting}
+                  disabled={busy}
                   className="transaction-actions__btn transaction-actions__btn--danger"
                 >
                   {submittingStatus === activeReasonAction.status
@@ -234,7 +237,7 @@ export default function TransactionActions({
                 </button>
                 <button
                   type="button"
-                  disabled={submitting}
+                  disabled={busy}
                   className="transaction-actions__btn transaction-actions__btn--secondary"
                   onClick={handleCancelReason}
                 >
