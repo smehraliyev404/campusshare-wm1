@@ -1,0 +1,48 @@
+.status-badge {
+  display: inline-block;
+  padding: 0.125rem 0.625rem;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.4;
+  border: 1px solid #dcdcd8;
+  background: #ffffff;
+  color: #1d1d1f;
+  white-space: nowrap;
+}
+
+.status-badge--pending {
+  border-color: #5f6368;
+  background: #f7f7f5;
+  color: #1d1d1f;
+}
+
+.status-badge--confirmed {
+  border-color: #0b6e4f;
+  background: #ffffff;
+  color: #0b6e4f;
+}
+
+.status-badge--in_progress {
+  border-color: #0b6e4f;
+  background: #0b6e4f;
+  color: #ffffff;
+}
+
+.status-badge--completed {
+  border-color: #dcdcd8;
+  background: #f7f7f5;
+  color: #0b6e4f;
+}
+
+.status-badge--danger {
+  border-color: #b3261e;
+  background: #ffffff;
+  color: #b3261e;
+}
+
+.status-badge--muted {
+  border-color: #dcdcd8;
+  background: #f7f7f5;
+  color: #5f6368;
+}
