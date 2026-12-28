@@ -1,4 +1,4 @@
-import { rentalDays, todayISO } from './dates.js'
+import { formatDate, rentalDays, todayISO } from './dates.js'
 import { formatAZN } from './money.js'
 
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
@@ -75,7 +75,11 @@ export function validateRentalRequest({
     errors.startDate = 'Start date cannot be in the past.'
   } else if (period && (startDate < period.startDate || startDate > period.endDate)) {
     errors.startDate =
-      'Start date must be within ' + period.startDate + ' to ' + period.endDate + '.'
+      'Start date must be within ' +
+      formatDate(period.startDate) +
+      ' to ' +
+      formatDate(period.endDate) +
+      '.'
   }
 
   if (!isValidIsoDate(endDate)) {
@@ -86,7 +90,11 @@ export function validateRentalRequest({
     errors.endDate = 'End date must be on or after the start date.'
   } else if (period && (endDate < period.startDate || endDate > period.endDate)) {
     errors.endDate =
-      'End date must be within ' + period.startDate + ' to ' + period.endDate + '.'
+      'End date must be within ' +
+      formatDate(period.startDate) +
+      ' to ' +
+      formatDate(period.endDate) +
+      '.'
   } else if (isValidIsoDate(startDate) && endDate >= startDate && maxRentalDays) {
     const days = rentalDays(startDate, endDate)
     if (days > maxRentalDays) {
