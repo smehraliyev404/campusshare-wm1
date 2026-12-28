@@ -11,6 +11,16 @@ export async function getTransaction(userId, id) {
   return result.data
 }
 
+// Create a pending rental request for the selected consumer
+export async function createTransaction(userId, body) {
+  const result = await apiRequest('/transactions', {
+    method: 'POST',
+    userId,
+    body,
+  })
+  return result.data
+}
+
 // Transition a transaction to a new status with an optional reason
 export async function updateTransactionStatus(userId, id, status, reason) {
   const trimmedReason = typeof reason === 'string' && reason.trim() ? reason.trim() : null

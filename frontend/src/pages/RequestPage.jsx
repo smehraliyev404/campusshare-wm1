@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { getAvailability } from '../api/availability.js'
 import { getListing } from '../api/listings.js'
+import { createTransaction } from '../api/transactions.js'
 import { useAsync } from '../hooks/useAsync.js'
 import { useAvailabilityCheck } from '../hooks/useAvailabilityCheck.js'
 import { useCurrentUser } from '../hooks/useCurrentUser.js'
@@ -9,6 +10,7 @@ import { formatDate, rentalDays, todayISO } from '../utils/dates.js'
 import { formatAZN } from '../utils/money.js'
 import { calculateRentalEstimate, validateRentalRequest } from '../utils/pricing.js'
 import RequestSummary from '../components/RequestSummary.jsx'
+import StatusBadge from '../components/StatusBadge.jsx'
 import Loading from '../components/Loading.jsx'
 import ErrorMessage from '../components/ErrorMessage.jsx'
 import NotFoundPage from './NotFoundPage.jsx'
@@ -24,7 +26,47 @@ function getDefaultDateForPeriod(period, today) {
   return period.startDate > today ? period.startDate : today
 }
 
-function RequestFormView({ listing, activePeriods }) {
+function formatSubmitError(error) {
+  if (!error) return null
+  if (error.code === 'INSUFFICIENT_CAPACITY') {
+    const details = error.details || {}
+    if (
+      typeof details.requestedQuantity === 'number' &&
+      typeof details.availableQuantity === 'number'
+    ) {
+      return {
+        ...error,
+        message:
+          'Not enough units available for these dates (requested ' +
+          details.requestedQuantity +
+          ', only ' +
+          details.availableQuantity +
+          ' available). Go back to adjust dates or quantity.',
+      }
+    }
+  }
+  if (error.code === 'AVAILABILITY_EXPIRED') {
+    return {
+      ...error,
+      message: 'Selected rental dates are no longer available because the period expired.',
+    }
+  }
+  if (error.code === 'AVAILABILITY_INACTIVE') {
+    return {
+      ...error,
+      message: 'This availability period is no longer active.',
+    }
+  }
+  if (error.code === 'LISTING_INACTIVE') {
+    return {
+      ...error,
+      message: 'This listing is no longer active and cannot receive new requests.',
+    }
+  }
+  return error
+}
+
+function RequestFormView({ listing, activePeriods, currentUserId }) {
   const today = todayISO()
   const firstPeriod = activePeriods[0]
   const initialDate = getDefaultDateForPeriod(firstPeriod, today)
@@ -35,6 +77,9 @@ function RequestFormView({ listing, activePeriods }) {
   const [quantity, setQuantity] = useState('1')
   const [consumerNote, setConsumerNote] = useState('')
   const [step, setStep] = useState('form')
+  const [submitting, setSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState(null)
+  const [submittedTransaction, setSubmittedTransaction] = useState(null)
 
   const attributes = listing.attributes || {}
   const selectedPeriod =
@@ -92,8 +137,114 @@ function RequestFormView({ listing, activePeriods }) {
   function handleReviewSubmit(event) {
     event.preventDefault()
     if (!canReview) return
+    setSubmitError(null)
     setStep('summary')
     window.scrollTo(0, 0)
+  }
+
+  function handleBackToEdit() {
+    if (submitting) return
+    setSubmitError(null)
+    setStep('form')
+  }
+
+  async function handleConfirmSubmit() {
+    if (submitting || !selectedPeriod) return
+    setSubmitting(true)
+    setSubmitError(null)
+
+    const trimmedNote = consumerNote.trim()
+    try {
+      const created = await createTransaction(currentUserId, {
+        listingId: listing.id,
+        availabilityId: selectedPeriod.id,
+        quantity: Number(quantity),
+        requestDetails: {
+          startDate,
+          endDate,
+        },
+        consumerNote: trimmedNote === '' ? null : trimmedNote,
+      })
+      setSubmittedTransaction(created)
+      setStep('success')
+      window.scrollTo(0, 0)
+    } catch (error) {
+      setSubmitError(formatSubmitError(error))
+      availabilityCheck.reload()
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  if (step === 'success' && submittedTransaction) {
+    const reqDates = submittedTransaction.requestDetails || { startDate, endDate }
+    const days =
+      reqDates.startDate && reqDates.endDate
+        ? rentalDays(reqDates.startDate, reqDates.endDate)
+        : null
+    const qty = submittedTransaction.quantity
+    const lockedTotal =
+      submittedTransaction.totalPrice === 0
+        ? 'Free'
+        : formatAZN(submittedTransaction.totalPrice)
+
+    return (
+      <section className="request-success" role="status" aria-label="Request confirmation">
+        <div className="request-success__header">
+          <h2 className="request-success__title">Rental request submitted</h2>
+          <StatusBadge status={submittedTransaction.status} />
+        </div>
+        <p className="request-success__intro">
+          Your request has been sent to the provider. Pending requests do not reserve units
+          until the provider approves the rental.
+        </p>
+
+        <dl className="request-success__details">
+          <div className="request-success__row">
+            <dt>Request ID</dt>
+            <dd>{submittedTransaction.id}</dd>
+          </div>
+          <div className="request-success__row">
+            <dt>Resource</dt>
+            <dd>
+              {(submittedTransaction.listingSnapshot &&
+                submittedTransaction.listingSnapshot.title) ||
+                listing.title}
+            </dd>
+          </div>
+          <div className="request-success__row">
+            <dt>Rental dates</dt>
+            <dd>
+              {formatDate(reqDates.startDate)} to {formatDate(reqDates.endDate)}
+              {days ? ' (' + days + (days === 1 ? ' day' : ' days') + ')' : ''}
+            </dd>
+          </div>
+          <div className="request-success__row">
+            <dt>Quantity</dt>
+            <dd>{qty + (qty === 1 ? ' unit' : ' units')}</dd>
+          </div>
+          <div className="request-success__row">
+            <dt>Locked total price</dt>
+            <dd className="request-success__total">{lockedTotal}</dd>
+          </div>
+        </dl>
+
+        <div className="request-success__actions">
+          <Link
+            to={'/transactions/' + submittedTransaction.id}
+            className="request-success__primary"
+          >
+            View rental details
+          </Link>
+          <Link to="/transactions" className="request-success__secondary">
+            View all rentals
+          </Link>
+          <Link to="/" className="request-success__secondary">
+            Back to Discover
+          </Link>
+        </div>
+      </section>
+    )
   }
 
   if (step === 'summary') {
@@ -105,7 +256,10 @@ function RequestFormView({ listing, activePeriods }) {
         quantity={Number(quantity)}
         consumerNote={consumerNote}
         estimate={estimate}
-        onBack={() => setStep('form')}
+        submitting={submitting}
+        error={submitError}
+        onBack={handleBackToEdit}
+        onConfirm={handleConfirmSubmit}
       />
     )
   }
@@ -301,7 +455,7 @@ function RequestFormView({ listing, activePeriods }) {
 
 export default function RequestPage() {
   const { id } = useParams()
-  const { currentUser } = useCurrentUser()
+  const { currentUser, currentUserId } = useCurrentUser()
 
   const listingRequest = useAsync(() => getListing(id), [id])
   const availabilityRequest = useAsync(() => getAvailability(id), [id])
@@ -405,6 +559,7 @@ export default function RequestPage() {
         key={listing.id}
         listing={listing}
         activePeriods={activePeriods}
+        currentUserId={currentUserId}
       />
     )
   }
