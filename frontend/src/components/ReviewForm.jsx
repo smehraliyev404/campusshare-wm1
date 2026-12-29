@@ -90,7 +90,7 @@ export default function ReviewForm({
       errors.rating = 'Select a whole-number rating from 1 to 5.'
     }
 
-    if (comment.length > MAX_COMMENT_LENGTH) {
+    if (comment.trim().length > MAX_COMMENT_LENGTH) {
       errors.comment =
         'Comment must be at most ' + MAX_COMMENT_LENGTH + ' characters.'
     }

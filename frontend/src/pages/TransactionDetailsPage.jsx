@@ -71,6 +71,7 @@ export default function TransactionDetailsPage() {
   const { id } = useParams()
   const { currentUserId, users } = useCurrentUser()
   const [notice, setNotice] = useState(null)
+  const [reviewNotice, setReviewNotice] = useState(null)
   const [editingTransactionId, setEditingTransactionId] = useState(null)
 
   const transactionRequest = useAsync(
@@ -117,7 +118,7 @@ export default function TransactionDetailsPage() {
 
   function handleStartEditReview() {
     if (!transaction) return
-    setNotice(null)
+    setReviewNotice(null)
     setEditingTransactionId(transaction.id)
   }
 
@@ -129,8 +130,9 @@ export default function TransactionDetailsPage() {
     const wasEditing = Boolean(reviewRequest.data)
     setEditingTransactionId(null)
     if (transaction) {
-      setNotice({
+      setReviewNotice({
         id: transaction.id,
+        userId: currentUserId,
         tone: 'success',
         text: wasEditing
           ? 'Your review has been updated.'
@@ -143,8 +145,9 @@ export default function TransactionDetailsPage() {
   function handleDuplicateReview() {
     setEditingTransactionId(null)
     if (transaction) {
-      setNotice({
+      setReviewNotice({
         id: transaction.id,
+        userId: currentUserId,
         tone: 'danger',
         text: 'A review already exists for this rental. Only one review is allowed per completed rental, so the existing review is shown below.',
       })
@@ -240,6 +243,13 @@ export default function TransactionDetailsPage() {
     periods.find((period) => period.id === transaction.availabilityId) || null
   const periodStatus = matchingPeriod ? getPeriodStatusInfo(matchingPeriod) : null
   const activeNotice = notice && notice.id === transaction.id ? notice : null
+  const activeReviewNotice =
+    isCompleted &&
+    reviewNotice &&
+    reviewNotice.id === transaction.id &&
+    reviewNotice.userId === currentUserId
+      ? reviewNotice
+      : null
 
   const existingReview = isCompleted ? reviewRequest.data : null
   const canEditReview = Boolean(
@@ -459,6 +469,20 @@ export default function TransactionDetailsPage() {
             >
               Review
             </h2>
+
+            {activeReviewNotice && (
+              <div
+                className={
+                  'transaction-details__banner transaction-details__banner--inline transaction-details__banner--' +
+                  activeReviewNotice.tone
+                }
+                role={activeReviewNotice.tone === 'danger' ? 'alert' : 'status'}
+              >
+                <p className="transaction-details__banner-title">
+                  {activeReviewNotice.text}
+                </p>
+              </div>
+            )}
 
             {!isCompleted && (
               <p className="transaction-details__muted">
