@@ -38,8 +38,8 @@ export async function openStore({ file, scenario, clock, seed = emptyData, save 
   }
   // Data files from before messaging don't have these two lists yet
   if (committed?.metadata) {
-    committed.conversations ??= [];
-    committed.messages ??= [];
+    if (committed.conversations === undefined) committed.conversations = [];
+    if (committed.messages === undefined) committed.messages = [];
   }
   if (committed?.metadata?.schemaVersion !== 1 || committed.metadata.scenario !== scenario ||
       !Number.isFinite(Date.parse(committed.metadata.initializedAt)) ||
@@ -113,13 +113,18 @@ function validateReferences(db, file) {
     }
     reviewed.add(row.transactionId);
   }
+  const topics = new Set();
   for (const row of db.conversations) {
+    const listing = indexes.listings.get(row.listingId);
     const transaction = indexes.transactions.get(row.transactionId);
-    if (indexes.listings.get(row.listingId)?.providerId !== row.providerId || !indexes.users.has(row.consumerId) ||
+    if (!listing || listing.providerId !== row.providerId || !indexes.users.has(row.consumerId) ||
         row.consumerId === row.providerId || row.transactionId !== null &&
-        (transaction?.listingId !== row.listingId || transaction.consumerId !== row.consumerId)) {
+        (!transaction || transaction.listingId !== row.listingId || transaction.consumerId !== row.consumerId)) {
       incompatible('conversations', 'invalid listing, transaction or participants');
     }
+    const topic = JSON.stringify([row.listingId, row.transactionId, row.consumerId]);
+    if (topics.has(topic)) incompatible('conversations', 'duplicate conversation');
+    topics.add(topic);
   }
   for (const row of db.messages) {
     const conversation = indexes.conversations.get(row.conversationId);

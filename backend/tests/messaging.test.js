@@ -140,6 +140,28 @@ test('data files from before messaging still open, broken ones do not', async t 
   await assert.rejects(createApp({ settings: f.settings }), /conversations: invalid/);
 });
 
+test('damaged conversations are refused at startup', async t => {
+  const f = await fixture(t);
+  const listing = await f.listing('a');
+  const conversation = await f.record(start(f, 'b', { listingId: listing.id }), 201);
+  const path = join(f.settings.dataDir, 'campus-share.json');
+  const good = JSON.parse(await readFile(path, 'utf8'));
+  const { providerId, ...noProvider } = conversation;
+  const { listingId, ...noListing } = noProvider;
+  for (const [conversations, message] of [
+    [[{ ...noProvider, listingId: 'missing' }], /conversations: invalid/],
+    [[{ ...noListing, transactionId: 'missing' }], /conversations: invalid/],
+    [[{ ...conversation, transactionId: 'missing' }], /conversations: invalid/],
+    [[conversation, { ...conversation, id: 'cnv-copy' }], /conversations: duplicate/],
+    [null, /Incompatible data file/],
+  ]) {
+    await persist(path, { ...good, conversations });
+    await assert.rejects(createApp({ settings: f.settings }), message);
+  }
+  await persist(path, good);
+  await createApp({ settings: f.settings });
+});
+
 test('demo data has a conversation about a listing and one about a transaction', async t => {
   const f = await fixture(t, 'campus-share', { seed: generateSeed });
   const inbox = await f.record(f.send('get', '/conversations', 'usr-004'));
