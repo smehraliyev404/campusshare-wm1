@@ -19,3 +19,23 @@ export async function getAllReviews(query = {}) {
   }
   return reviews
 }
+
+// Create a new review for a completed transaction (consumer only, one per transaction)
+export async function createReview(userId, body) {
+  const result = await apiRequest('/reviews', {
+    method: 'POST',
+    userId,
+    body,
+  })
+  return result.data
+}
+
+// Update an existing review owned by the current user
+export async function updateReview(userId, reviewId, body) {
+  const result = await apiRequest('/reviews/' + reviewId, {
+    method: 'PATCH',
+    userId,
+    body,
+  })
+  return result.data
+}
