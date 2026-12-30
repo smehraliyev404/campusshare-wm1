@@ -8,7 +8,7 @@ Group 9: Said Mehraliyev, Murad Musali, Elvin Garabayli
 
 | Folder | What |
 |---|---|
-| `backend/` | Supplied course REST API (Node.js + Express, JSON storage). Unmodified at this stage. |
+| `backend/` | Supplied course REST API (Node.js + Express, JSON storage), extended with messaging between consumers and providers. |
 | `frontend/` | React app (Vite + React Router). |
 
 ## Run locally

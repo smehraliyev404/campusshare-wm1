@@ -151,6 +151,30 @@ export function generateSeed(scenario, clock, timezone = 'Asia/Baku') {
       }
     }
   }
+  if (!skill && !food) {
+    // Three demo conversations. Every text is [sender, text], the last one is still unread
+    const late = db.transactions.find(row => row.status === 'in_progress');
+    const talk = (listing, transactionId, consumerId, minutesAgo, texts) => {
+      const at = index => new Date(now.getTime() - (minutesAgo - index * 5) * 60000).toISOString();
+      const conversation = { id: code('cnv', db.conversations.length), listingId: listing.id, transactionId, consumerId,
+        providerId: listing.providerId, createdAt: at(0), updatedAt: at(texts.length - 1) };
+      db.conversations.push(conversation);
+      for (const [i, [sender, text]] of texts.entries()) {
+        db.messages.push({ id: code('msg', db.messages.length), conversationId: conversation.id, senderId: conversation[sender],
+          text, createdAt: at(i), readAt: i < texts.length - 1 ? at(i + 1) : null });
+      }
+    };
+    talk(db.listings[0], null, 'usr-022', 180, [
+      ['consumerId', 'Hi, does the camera come with a memory card?'],
+      ['providerId', 'Yes, a 32 GB one. The charger is in the bag too.']]);
+    talk(db.listings[6], null, 'usr-021', 90, [
+      ['consumerId', 'Hello, can I pick up the handbook in the evening?']]);
+    talk(db.listings.find(row => row.id === late.listingId), late.id, late.consumerId, 45, [
+      ['providerId', 'Hi, the projector was due back already. When can you return it?'],
+      ['consumerId', 'Sorry, I forgot about it. Is tomorrow at 12 okay?'],
+      ['providerId', 'Yes, same place. Thanks!'],
+      ['consumerId', 'Great, see you there.']]);
+  }
   return db;
 }
 
