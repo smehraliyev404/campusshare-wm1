@@ -8,6 +8,7 @@ import {
 } from '../utils/dashboard.js'
 import DashboardStats from '../components/DashboardStats.jsx'
 import DashboardActivity from '../components/DashboardActivity.jsx'
+import DashboardHistory from '../components/DashboardHistory.jsx'
 import Loading from '../components/Loading.jsx'
 import ErrorMessage from '../components/ErrorMessage.jsx'
 import EmptyState from '../components/EmptyState.jsx'
@@ -72,6 +73,11 @@ export default function DashboardPage() {
         <DashboardActivity
           needsAttention={activity.needsAttention}
           activeAndUpcoming={activity.activeAndUpcoming}
+          currentUserId={currentUserId}
+          userNames={userNames}
+        />
+        <DashboardHistory
+          transactions={transactions}
           currentUserId={currentUserId}
           userNames={userNames}
         />

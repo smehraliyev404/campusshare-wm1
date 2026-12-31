@@ -1,4 +1,5 @@
 import { formatDate, rentalDays } from './dates.js'
+import { isTerminalStatus } from './status.js'
 
 // Pure statistics and grouping helpers for the CampusShare dashboard (M09.01-M09.04).
 // All money values stay in integer qepik and are formatted with formatAZN() in components.
@@ -128,4 +129,56 @@ export function groupDashboardActivity(transactions, currentUserId) {
     needsAttention: [...overdueItems, ...incomingPending],
     activeAndUpcoming: [...activeReturns, ...upcomingConfirmed, ...outgoingPending],
   }
+}
+
+// Filters and sorts the user's transactions for the dashboard history table (M09.03).
+export function filterAndSortHistory(
+  transactions,
+  currentUserId,
+  { role = 'all', status = '', sort = 'createdAt', order = 'desc' } = {}
+) {
+  const rows = Array.isArray(transactions) ? transactions : []
+
+  const filtered = rows.filter((txn) => {
+    if (role === 'consumer' && txn.consumerId !== currentUserId) return false
+    if (role === 'provider' && txn.providerId !== currentUserId) return false
+
+    if (status === 'active') {
+      if (isTerminalStatus(txn.status)) return false
+    } else if (status === 'historical') {
+      if (!isTerminalStatus(txn.status)) return false
+    } else if (status === 'overdue') {
+      if (!txn.overdue) return false
+    } else if (status !== '' && txn.status !== status) {
+      return false
+    }
+
+    return true
+  })
+
+  const direction = order === 'asc' ? 1 : -1
+
+  return [...filtered].sort((a, b) => {
+    let diff = 0
+
+    if (sort === 'totalPrice') {
+      const first = Number.isSafeInteger(a.totalPrice) ? a.totalPrice : 0
+      const second = Number.isSafeInteger(b.totalPrice) ? b.totalPrice : 0
+      diff = first - second
+    } else if (sort === 'startDate') {
+      const first = (a.requestDetails && a.requestDetails.startDate) || ''
+      const second = (b.requestDetails && b.requestDetails.startDate) || ''
+      diff = first.localeCompare(second)
+    } else if (sort === 'title') {
+      const first = ((a.listingSnapshot && a.listingSnapshot.title) || '').toLowerCase()
+      const second = ((b.listingSnapshot && b.listingSnapshot.title) || '').toLowerCase()
+      diff = first.localeCompare(second)
+    } else {
+      const first = a.createdAt || ''
+      const second = b.createdAt || ''
+      diff = first.localeCompare(second)
+    }
+
+    return diff * direction || a.id.localeCompare(b.id)
+  })
 }
