@@ -2,8 +2,12 @@ import { Link } from 'react-router-dom'
 import { getTransactions } from '../api/transactions.js'
 import { useAllPages } from '../hooks/useAllPages.js'
 import { useCurrentUser } from '../hooks/useCurrentUser.js'
-import { calculateDashboardStats } from '../utils/dashboard.js'
+import {
+  calculateDashboardStats,
+  groupDashboardActivity,
+} from '../utils/dashboard.js'
 import DashboardStats from '../components/DashboardStats.jsx'
+import DashboardActivity from '../components/DashboardActivity.jsx'
 import Loading from '../components/Loading.jsx'
 import ErrorMessage from '../components/ErrorMessage.jsx'
 import EmptyState from '../components/EmptyState.jsx'
@@ -12,7 +16,7 @@ import './DashboardPage.css'
 const PAGE_LIMIT = 100
 
 export default function DashboardPage() {
-  const { currentUser, currentUserId } = useCurrentUser()
+  const { currentUser, currentUserId, users } = useCurrentUser()
   const isProvider = currentUser ? currentUser.roles.includes('provider') : false
 
   const { data: transactions, loading, error, reload } = useAllPages(
@@ -25,8 +29,16 @@ export default function DashboardPage() {
     [currentUserId]
   )
 
+  const userNames = {}
+  for (const person of users) {
+    userNames[person.id] = person.name
+  }
+
   const stats = transactions
     ? calculateDashboardStats(transactions, currentUserId)
+    : null
+  const activity = transactions
+    ? groupDashboardActivity(transactions, currentUserId)
     : null
 
   let content = null
@@ -57,6 +69,12 @@ export default function DashboardPage() {
     content = (
       <>
         <DashboardStats stats={stats} isProvider={isProvider} />
+        <DashboardActivity
+          needsAttention={activity.needsAttention}
+          activeAndUpcoming={activity.activeAndUpcoming}
+          currentUserId={currentUserId}
+          userNames={userNames}
+        />
         <p className="dashboard-page__footnote">
           Calculated across all {stats.totalTransactions}{' '}
           {stats.totalTransactions === 1 ? 'rental record' : 'rental records'} for{' '}
