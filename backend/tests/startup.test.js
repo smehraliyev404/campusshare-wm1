@@ -16,7 +16,7 @@ for (const scenario of Object.keys(scenarios)) {
     assert.equal((await request(app).get('/api/meta').expect(200)).body.scenario, scenario);
     await request(app).get('/api-docs/').expect(200).expect(/Swagger UI/);
     const spec = await request(app).get('/openapi.json').expect(200);
-    assert.equal(Object.values(spec.body.paths).flatMap(Object.keys).length, 35);
+    assert.equal(Object.values(spec.body.paths).flatMap(Object.keys).length, 39);
     await request(app).get('/api/missing').expect(404);
     await request(app).post('/api/missing').type('json').send('{').expect(400);
   });

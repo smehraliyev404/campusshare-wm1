@@ -29,7 +29,21 @@ export function waitlistRoutes({ store, scenario, clock, timezone, identity }) {
   const queueOf = (db, listingId, today) => db.waitlist.filter(row => row.listingId === listingId &&
     row.status === 'waiting' && row.startDate >= today);
 
-  // Position, expired, closed and the total are calculated on every read, they are not stored
+  // Free units on the dates of an entry, by the same check that a rental request goes through
+  const unitsFor = (db, { listingId, startDate, endDate, quantity }, now) => checkAvailability(db, scenario,
+    find(db.listings, listingId), { startDate, endDate, quantity }, now, timezone).availableQuantity;
+
+  // Whose turn it is. Units go to the first in the queue, the next ones only get what is left on their dates
+  const readyIn = (db, queue, now) => {
+    const ready = [];
+    for (const row of queue) {
+      const taken = ready.filter(other => overlaps(other, row)).reduce((sum, other) => sum + other.quantity, 0);
+      if (unitsFor(db, row, now) - taken >= row.quantity) ready.push(row);
+    }
+    return ready;
+  };
+
+  // Nothing here is stored, it is calculated on every read
   const view = (db, row, now) => {
     const today = todayAt(now, timezone);
     const listing = find(db.listings, row.listingId);
@@ -37,13 +51,16 @@ export function waitlistRoutes({ store, scenario, clock, timezone, identity }) {
     const expired = waiting && row.startDate < today;
     const closed = waiting && listing.status !== 'active';
     const queue = queueOf(db, row.listingId, today);
-    const earlier = queue.slice(0, queue.findIndex(other => other.id === row.id)).filter(other => overlaps(other, row));
+    const inQueue = waiting && !expired && !closed;
+    const earlier = queue.slice(0, queue.indexOf(row)).filter(other => overlaps(other, row));
     return { ...row,
       // The provider can replace a period with a new one, a request needs the id of the current one
       availabilityId: periodFor(db, row)?.id ?? row.availabilityId,
       listingTitle: listing.title,
       consumerName: find(db.users, row.consumerId).name,
-      position: waiting && !expired && !closed ? earlier.length + 1 : null,
+      position: inQueue ? earlier.length + 1 : null,
+      ready: inQueue && readyIn(db, queue, now).includes(row),
+      availableQuantity: inQueue ? unitsFor(db, row, now) : null,
       expired, closed,
       estimatedTotal: listing.price * rentalDays(row.startDate, row.endDate) * row.quantity };
   };
@@ -105,6 +122,32 @@ export function waitlistRoutes({ store, scenario, clock, timezone, identity }) {
     if (row.consumerId !== user.id && row.providerId !== user.id) forbidden();
     return view(db, row, now);
   });
+
+  // Leave the list, or link the rental request that was made from the entry
+  handle('patch', '/waitlist/:id/status', (req, db, now) => {
+    const user = identity(req, db);
+    const row = get(db.waitlist, req.params.id);
+    if (row.consumerId !== user.id) forbidden();
+    const { status, transactionId } = fields(req.body, ['status', 'transactionId']);
+    required(['requested', 'left'].includes(status), 'status');
+    const { expired, closed } = view(db, row, now);
+    if (row.status !== 'waiting' || expired || closed) {
+      conflict('INVALID_STATUS_TRANSITION', 'This waiting list entry is no longer active.');
+    }
+    if (status === 'left') {
+      required(transactionId === undefined, 'transactionId');
+    } else {
+      const txn = ref(db.transactions, transactionId, 'transactionId');
+      const matches = txn.status === 'pending' && txn.consumerId === user.id && txn.listingId === row.listingId &&
+        txn.requestDetails.startDate === row.startDate && txn.requestDetails.endDate === row.endDate && txn.quantity === row.quantity;
+      if (!matches || db.waitlist.some(other => other.transactionId === txn.id)) {
+        invalid('transactionId', 'This request does not match the waiting list entry.');
+      }
+      row.transactionId = txn.id;
+    }
+    Object.assign(row, { status, updatedAt: now.toISOString() });
+    return view(db, row, now);
+  }, true);
 
   return router;
 }

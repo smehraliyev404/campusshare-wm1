@@ -10,6 +10,9 @@ import { fixture } from '../support/fixture.js';
 const enter = (f, user, listing, startDate, endDate, quantity = 1) =>
   f.send('post', '/waitlist', user, { listingId: listing.id, startDate, endDate, quantity });
 const entry = (f, user, row) => f.record(f.send('get', '/waitlist/' + row.id, user));
+const change = (f, user, row, body) => f.send('patch', '/waitlist/' + row.id + '/status', user, body);
+const request = (f, user, row, changes = {}) => f.booking({ id: row.listingId }, { id: row.availabilityId }, user,
+  { quantity: row.quantity, requestDetails: { startDate: row.startDate, endDate: row.endDate }, ...changes });
 const refused = async (call, status, code, field) => {
   const { error } = (await call.expect(status)).body;
   assert.equal(error.code, code);
@@ -37,6 +40,8 @@ test('joining fully booked dates stores a waiting entry', async t => {
   assert.equal(row.transactionId, null);
   assert.equal(row.listingTitle, 'Tripod');
   assert.equal(row.position, 1);
+  assert.equal(row.ready, false);
+  assert.equal(row.availableQuantity, 0);
   assert.equal(row.estimatedTotal, 600);
   assert.equal(row.expired, false);
   assert.equal(row.closed, false);
@@ -139,6 +144,8 @@ test('an entry expires after its start date and frees its place', async t => {
   const old = await entry(f, 'b', first);
   assert.equal(old.expired, true);
   assert.equal(old.position, null);
+  assert.equal(old.ready, false);
+  await refused(change(f, 'b', first, { status: 'left' }), 409, 'INVALID_STATUS_TRANSITION');
   assert.equal((await entry(f, 'd', second)).position, 1);
   await enter(f, 'b', listing, '2026-12-24', '2026-12-24').expect(201);
 });
@@ -150,6 +157,8 @@ test('entries of an inactive listing are closed', async t => {
   const closed = await entry(f, 'b', row);
   assert.equal(closed.closed, true);
   assert.equal(closed.position, null);
+  assert.equal(closed.ready, false);
+  await refused(change(f, 'b', row, { status: 'left' }), 409, 'INVALID_STATUS_TRANSITION');
 });
 
 test('the provider can replace a period that people are waiting for', async t => {
@@ -161,6 +170,105 @@ test('the provider can replace a period that people are waiting for', async t =>
   assert.equal((await entry(f, 'b', row)).availabilityId, period.id);
   const replaced = await f.period(listing, { capacity: 2 });
   assert.equal((await entry(f, 'b', row)).availabilityId, replaced.id);
+});
+
+test('free units go to the first in the queue', async t => {
+  const { f, listing, period, rental } = await tripod(t);
+  const first = await f.record(enter(f, 'b', listing, '2026-12-23', '2026-12-24'), 201);
+  const second = await f.record(enter(f, 'd', listing, '2026-12-24', '2026-12-26'), 201);
+  const state = async (user, row) => {
+    const { ready, position, availableQuantity } = await entry(f, user, row);
+    return [ready, position, availableQuantity];
+  };
+  assert.deepEqual(await state('b', first), [false, 1, 0]);
+  await f.record(f.transition(rental, 'cancelled'));
+  assert.deepEqual(await state('b', first), [true, 1, 1]);
+  assert.deepEqual(await state('d', second), [false, 2, 1]);
+  await f.send('patch', '/availability/' + period.id, 'a', { capacity: 2 }).expect(200);
+  assert.deepEqual(await state('b', first), [true, 1, 2]);
+  assert.deepEqual(await state('d', second), [true, 2, 2]);
+  const list = await f.record(f.send('get', '/waitlist?role=provider', 'a'));
+  assert.deepEqual(list.map(row => row.ready), [true, true]);
+});
+
+test('an entry that is too big does not block a smaller one behind it', async t => {
+  const f = await fixture(t);
+  const listing = await f.listing('a');
+  const period = await f.period(listing, { capacity: 3 });
+  const rent = async quantity => {
+    const txn = await f.record(f.booking(listing, period, 'c', { quantity }), 201);
+    return f.record(f.transition(txn, 'confirmed'));
+  };
+  await rent(2);
+  const small = await rent(1);
+  const big = await f.record(enter(f, 'b', listing, '2026-12-15', '2026-12-15', 2), 201);
+  const one = await f.record(enter(f, 'd', listing, '2026-12-15', '2026-12-15', 1), 201);
+  await f.record(f.transition(small, 'cancelled'));
+  assert.equal((await entry(f, 'b', big)).ready, false);
+  assert.equal((await entry(f, 'd', one)).ready, true);
+});
+
+test('request now links the new rental request to the entry', async t => {
+  const { f, listing, rental } = await tripod(t);
+  const row = await f.record(enter(f, 'b', listing, '2026-12-23', '2026-12-24'), 201);
+  await refused(request(f, 'b', row), 409, 'INSUFFICIENT_CAPACITY');
+  assert.equal((await entry(f, 'b', row)).status, 'waiting');
+  await f.record(f.transition(rental, 'cancelled'));
+  const txn = await f.record(request(f, 'b', row), 201);
+  const done = await f.record(change(f, 'b', row, { status: 'requested', transactionId: txn.id }));
+  assert.equal(done.status, 'requested');
+  assert.equal(done.transactionId, txn.id);
+  assert.equal(done.position, null);
+  assert.equal(done.ready, false);
+  assert.equal(done.availableQuantity, null);
+  await refused(change(f, 'b', row, { status: 'left' }), 409, 'INVALID_STATUS_TRANSITION');
+  const again = await createApp({ settings: f.settings, clock: f.clock });
+  assert.equal(again.store.read().waitlist[0].transactionId, txn.id);
+});
+
+test('only a matching pending request can be linked', async t => {
+  const { f, listing, rental } = await tripod(t);
+  const row = await f.record(enter(f, 'b', listing, '2026-12-23', '2026-12-24'), 201);
+  await f.record(f.transition(rental, 'cancelled'));
+  const link = transactionId => change(f, 'b', row, { status: 'requested', transactionId });
+  const wrong = async transactionId => refused(link(transactionId), 422, 'VALIDATION_ERROR', 'transactionId');
+  await wrong(undefined);
+  await wrong('missing');
+  await wrong((await f.record(request(f, 'd', row), 201)).id);
+  await wrong((await f.record(request(f, 'b', row, { requestDetails: { startDate: '2026-12-23', endDate: '2026-12-23' } }), 201)).id);
+  const withdrawn = await f.record(request(f, 'b', row), 201);
+  await f.record(f.transition(withdrawn, 'withdrawn', 'b'));
+  await wrong(withdrawn.id);
+  assert.equal((await entry(f, 'b', row)).status, 'waiting');
+  await link((await f.record(request(f, 'b', row), 201)).id).expect(200);
+});
+
+test('one request cannot be linked to two entries', async t => {
+  const { f, listing, rental } = await tripod(t);
+  const first = await f.record(enter(f, 'b', listing, '2026-12-23', '2026-12-24'), 201);
+  await f.record(f.transition(rental, 'cancelled'));
+  const txn = await f.record(request(f, 'b', first), 201);
+  await change(f, 'b', first, { status: 'requested', transactionId: txn.id }).expect(200);
+  const other = await f.record(f.booking(listing, { id: first.availabilityId }, 'c',
+    { requestDetails: { startDate: '2026-12-22', endDate: '2026-12-24' } }), 201);
+  await f.record(f.transition(other, 'confirmed'));
+  const second = await f.record(enter(f, 'b', listing, '2026-12-23', '2026-12-24'), 201);
+  await refused(change(f, 'b', second, { status: 'requested', transactionId: txn.id }), 422, 'VALIDATION_ERROR', 'transactionId');
+});
+
+test('leaving works once, only for the owner, and moves the others up', async t => {
+  const { f, listing } = await tripod(t);
+  const first = await f.record(enter(f, 'b', listing, '2026-12-23', '2026-12-24'), 201);
+  const second = await f.record(enter(f, 'd', listing, '2026-12-23', '2026-12-24'), 201);
+  for (const user of ['a', 'd']) await refused(change(f, user, first, { status: 'left' }), 403, 'FORBIDDEN');
+  await refused(change(f, 'b', { id: 'missing' }, { status: 'left' }), 404, 'NOT_FOUND');
+  await refused(change(f, 'b', first, { status: 'waiting' }), 422, 'VALIDATION_ERROR', 'status');
+  await refused(change(f, 'b', first, { status: 'left', transactionId: 'txn' }), 422, 'VALIDATION_ERROR', 'transactionId');
+  assert.equal((await f.record(change(f, 'b', first, { status: 'left' }))).status, 'left');
+  await refused(change(f, 'b', first, { status: 'left' }), 409, 'INVALID_STATUS_TRANSITION');
+  assert.equal((await entry(f, 'd', second)).position, 1);
+  const again = await f.record(enter(f, 'b', listing, '2026-12-23', '2026-12-24'), 201);
+  assert.equal(again.position, 2);
 });
 
 test('entries survive a restart and older data files still open', async t => {
