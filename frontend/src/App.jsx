@@ -15,6 +15,7 @@ import DashboardPage from './pages/DashboardPage.jsx'
 import BundlePlannerPage from './pages/BundlePlannerPage.jsx'
 import MessagesPage from './pages/MessagesPage.jsx'
 import ConversationPage from './pages/ConversationPage.jsx'
+import WaitlistPage from './pages/WaitlistPage.jsx'
 import NotFoundPage from './pages/NotFoundPage.jsx'
 
 function App() {
@@ -37,6 +38,7 @@ function App() {
         <Route path="/bundle" element={<BundlePlannerPage />} />
         <Route path="/messages" element={<MessagesPage />} />
         <Route path="/messages/:id" element={<ConversationPage />} />
+        <Route path="/waitlist" element={<WaitlistPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </Layout>

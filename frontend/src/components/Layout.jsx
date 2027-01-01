@@ -40,6 +40,7 @@ export default function Layout({ children }) {
           <NavLink to="/favourites">Favourites</NavLink>
           <NavLink to="/bundle">Bundle planner</NavLink>
           <NavLink to="/transactions">Rentals</NavLink>
+          <NavLink to="/waitlist">Waiting lists</NavLink>
           <NavLink to="/messages">Messages</NavLink>
           {isProvider && <NavLink to="/my-listings">My listings</NavLink>}
           <NavLink to="/dashboard">Dashboard</NavLink>
