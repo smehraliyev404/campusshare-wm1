@@ -4,6 +4,7 @@ import { getWaitlist } from '../api/waitlist.js'
 import { useAsync } from '../hooks/useAsync.js'
 import { useCurrentUser } from '../hooks/useCurrentUser.js'
 import WaitlistEntryCard from '../components/WaitlistEntryCard.jsx'
+import ProviderWaitlist from '../components/ProviderWaitlist.jsx'
 import Pagination from '../components/Pagination.jsx'
 import Loading from '../components/Loading.jsx'
 import ErrorMessage from '../components/ErrorMessage.jsx'
@@ -201,7 +202,7 @@ export default function WaitlistPage() {
 
       {isProvider && (
         <div className="waitlist-page__provider-slot">
-          {/* Provider waiting list section renders here */}
+          <ProviderWaitlist />
         </div>
       )}
     </div>

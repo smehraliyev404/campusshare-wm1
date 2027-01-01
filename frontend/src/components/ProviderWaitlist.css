@@ -1,0 +1,93 @@
+.provider-waitlist {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.provider-waitlist__title {
+  margin: 0;
+  font-size: 1.25rem;
+  line-height: 1.3;
+}
+
+.provider-waitlist__group {
+  padding: 1rem;
+  background: #ffffff;
+  border: 1px solid #dcdcd8;
+  border-radius: 0.5rem;
+}
+
+.provider-waitlist__listing {
+  margin: 0;
+  font-size: 1.125rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.provider-waitlist__listing a {
+  color: #1d1d1f;
+  text-decoration: none;
+}
+
+.provider-waitlist__listing a:hover {
+  color: #0b6e4f;
+  text-decoration: underline;
+}
+
+.provider-waitlist__total {
+  margin: 0.25rem 0 0;
+  font-size: 0.9375rem;
+  color: #5f6368;
+}
+
+.provider-waitlist__entries {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+}
+
+.provider-waitlist__entry {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+  padding: 0.625rem 0;
+  font-size: 0.9375rem;
+  border-top: 1px solid #dcdcd8;
+}
+
+.provider-waitlist__entry:last-child {
+  padding-bottom: 0;
+}
+
+.provider-waitlist__name {
+  color: #0b6e4f;
+  font-weight: 600;
+}
+
+.provider-waitlist__state {
+  padding: 0.125rem 0.625rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  border: 1px solid #dcdcd8;
+  border-radius: 999px;
+}
+
+.provider-waitlist__state--ready {
+  color: #ffffff;
+  background: #0b6e4f;
+  border-color: #0b6e4f;
+}
+
+@media (min-width: 48rem) {
+  .provider-waitlist__entry {
+    display: grid;
+    grid-template-columns: 2fr 2fr 1fr 10rem;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .provider-waitlist__state {
+    justify-self: end;
+  }
+}
