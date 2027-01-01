@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { getTransaction } from '../api/transactions.js'
 import { getAvailability } from '../api/availability.js'
 import { getReviews } from '../api/reviews.js'
+import { startConversation } from '../api/messages.js'
 import { useAsync } from '../hooks/useAsync.js'
 import { useCurrentUser } from '../hooks/useCurrentUser.js'
 import StatusBadge from '../components/StatusBadge.jsx'
@@ -69,10 +70,13 @@ function getReviewUnavailableMessage(status, isConsumer) {
 
 export default function TransactionDetailsPage() {
   const { id } = useParams()
+  const navigate = useNavigate()
   const { currentUserId, users } = useCurrentUser()
   const [notice, setNotice] = useState(null)
   const [reviewNotice, setReviewNotice] = useState(null)
   const [editingTransactionId, setEditingTransactionId] = useState(null)
+  const [startingMessage, setStartingMessage] = useState(false)
+  const [messageError, setMessageError] = useState(null)
 
   const transactionRequest = useAsync(
     () => getTransaction(currentUserId, id),
@@ -155,6 +159,22 @@ export default function TransactionDetailsPage() {
     reviewRequest.reload()
   }
 
+  async function handleStartMessage() {
+    if (startingMessage || !transaction) return
+    setStartingMessage(true)
+    setMessageError(null)
+    try {
+      const conversation = await startConversation(currentUserId, {
+        transactionId: transaction.id,
+      })
+      navigate('/messages/' + conversation.id)
+    } catch (error) {
+      setMessageError({ id: transaction.id, error })
+    } finally {
+      setStartingMessage(false)
+    }
+  }
+
   if (transactionRequest.loading && !transaction) {
     return <Loading text="Loading rental details..." />
   }
@@ -215,6 +235,9 @@ export default function TransactionDetailsPage() {
 
   const providerName = userNames[transaction.providerId] || transaction.providerId
   const consumerName = userNames[transaction.consumerId] || transaction.consumerId
+  const counterpartyName = isProvider ? consumerName : providerName
+  const activeMessageError =
+    messageError && messageError.id === transaction.id ? messageError.error : null
 
   const requestDates = transaction.requestDetails || {}
   const days =
@@ -660,6 +683,30 @@ export default function TransactionDetailsPage() {
             onUpdated={handleTransactionUpdated}
             onConflict={handleActionConflict}
           />
+
+          <section
+            className="transaction-details__card"
+            aria-labelledby="rental-messages-heading"
+          >
+            <h2
+              id="rental-messages-heading"
+              className="transaction-details__card-title"
+            >
+              Messages
+            </h2>
+            <p className="transaction-details__muted">
+              Discuss handover or questions about this rental with {counterpartyName}.
+            </p>
+            {activeMessageError && <ErrorMessage error={activeMessageError} />}
+            <button
+              type="button"
+              className="transaction-details__message-btn"
+              onClick={handleStartMessage}
+              disabled={startingMessage}
+            >
+              {startingMessage ? 'Opening chat...' : 'Message'}
+            </button>
+          </section>
 
           <section
             className="transaction-details__card"

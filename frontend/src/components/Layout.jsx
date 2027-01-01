@@ -1,6 +1,7 @@
 import { Link, NavLink } from 'react-router-dom'
 import { useCurrentUser } from '../hooks/useCurrentUser.js'
 import UserSwitcher from './UserSwitcher.jsx'
+import UnreadBadge from './UnreadBadge.jsx'
 import Loading from './Loading.jsx'
 import ErrorMessage from './ErrorMessage.jsx'
 import './Layout.css'
@@ -40,7 +41,10 @@ export default function Layout({ children }) {
           <NavLink to="/favourites">Favourites</NavLink>
           <NavLink to="/bundle">Bundle planner</NavLink>
           <NavLink to="/transactions">Rentals</NavLink>
-          <NavLink to="/messages">Messages</NavLink>
+          <NavLink to="/messages">
+            Messages
+            {currentUser && <UnreadBadge />}
+          </NavLink>
           {isProvider && <NavLink to="/my-listings">My listings</NavLink>}
           <NavLink to="/dashboard">Dashboard</NavLink>
           <NavLink to="/profile">Profile</NavLink>

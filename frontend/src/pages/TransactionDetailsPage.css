@@ -353,6 +353,29 @@
   color: #ffffff;
 }
 
+.transaction-details__message-btn {
+  width: 100%;
+  padding: 0.5rem 0.875rem;
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: #ffffff;
+  background: #0b6e4f;
+  border: 1px solid #0b6e4f;
+  border-radius: 0.375rem;
+  cursor: pointer;
+}
+
+.transaction-details__message-btn:hover:not(:disabled) {
+  background: #08563d;
+  border-color: #08563d;
+}
+
+.transaction-details__message-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .transaction-details__empty-link {
   display: inline-block;
   margin-top: 0.75rem;

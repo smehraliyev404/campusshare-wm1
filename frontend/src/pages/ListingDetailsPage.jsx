@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { getListing } from '../api/listings.js'
 import { getUser } from '../api/users.js'
 import { getCategories } from '../api/categories.js'
 import { getAvailability } from '../api/availability.js'
 import { getAllReviews } from '../api/reviews.js'
+import { startConversation } from '../api/messages.js'
 import { useAsync } from '../hooks/useAsync.js'
 import { useCurrentUser } from '../hooks/useCurrentUser.js'
 import Loading from '../components/Loading.jsx'
@@ -121,8 +122,11 @@ function getActionNotice(listing, isOwner, isConsumer) {
 
 export default function ListingDetailsPage() {
   const { id } = useParams()
+  const navigate = useNavigate()
   const { currentUser, currentUserId, users } = useCurrentUser()
   const [selectedImageIndex, setSelectedImageIndex] = useState(0)
+  const [startingMessage, setStartingMessage] = useState(false)
+  const [messageError, setMessageError] = useState(null)
 
   const listingRequest = useAsync(() => getListing(id), [id])
   const listing = listingRequest.data
@@ -172,6 +176,25 @@ export default function ListingDetailsPage() {
   const isConsumer = currentUser ? currentUser.roles.includes('consumer') : false
   const canRequest =
     !isOwner && isConsumer && listing.status === 'active' && Boolean(listing.requestable)
+  const canMessageProvider = !isOwner && isConsumer && listing.status === 'active'
+  const activeMessageError =
+    messageError && messageError.listingId === listing.id ? messageError.error : null
+
+  async function handleMessageProvider() {
+    if (startingMessage) return
+    setStartingMessage(true)
+    setMessageError(null)
+    try {
+      const conversation = await startConversation(currentUserId, {
+        listingId: listing.id,
+      })
+      navigate('/messages/' + conversation.id)
+    } catch (error) {
+      setMessageError({ listingId: listing.id, error })
+    } finally {
+      setStartingMessage(false)
+    }
+  }
 
   const periods = availabilityRequest.data
     ? [...availabilityRequest.data].sort((a, b) => a.startDate.localeCompare(b.startDate))
@@ -327,6 +350,19 @@ export default function ListingDetailsPage() {
                 {provider.location && (
                   <p className="listing-details__provider-meta">{provider.location}</p>
                 )}
+              </div>
+            )}
+            {canMessageProvider && (
+              <div className="listing-details__provider-actions">
+                <button
+                  type="button"
+                  className="listing-details__message-btn"
+                  onClick={handleMessageProvider}
+                  disabled={startingMessage}
+                >
+                  {startingMessage ? 'Opening chat...' : 'Message provider'}
+                </button>
+                {activeMessageError && <ErrorMessage error={activeMessageError} />}
               </div>
             )}
           </section>
