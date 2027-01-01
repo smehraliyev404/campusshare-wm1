@@ -92,12 +92,13 @@ export function calculateDashboardStats(transactions, currentUserId) {
 }
 
 // Splits live transactions into two non-overlapping groups for dashboard sections (M09.01, M09.02).
-// Terminal statuses (completed, rejected, withdrawn, cancelled) are excluded here.
+// Terminal statuses (completed, rejected, withdrawn, cancelled) and expired upcoming items are excluded here.
 export function groupDashboardActivity(transactions, currentUserId) {
   const rows = Array.isArray(transactions) ? transactions : []
 
   const overdueItems = []
   const incomingPending = []
+  const expiredIncomingPending = []
   const activeReturns = []
   const upcomingConfirmed = []
   const outgoingPending = []
@@ -109,24 +110,29 @@ export function groupDashboardActivity(transactions, currentUserId) {
     if (txn.overdue) {
       overdueItems.push(txn)
     } else if (txn.status === 'pending' && isProvider) {
-      incomingPending.push(txn)
+      if (txn.expired) {
+        expiredIncomingPending.push(txn)
+      } else {
+        incomingPending.push(txn)
+      }
     } else if (txn.status === 'in_progress') {
       activeReturns.push(txn)
-    } else if (txn.status === 'confirmed') {
+    } else if (txn.status === 'confirmed' && !txn.expired) {
       upcomingConfirmed.push(txn)
-    } else if (txn.status === 'pending' && isConsumer) {
+    } else if (txn.status === 'pending' && isConsumer && !txn.expired) {
       outgoingPending.push(txn)
     }
   }
 
   overdueItems.sort(compareByDateField('endDate'))
   incomingPending.sort(compareByDateField('startDate'))
+  expiredIncomingPending.sort(compareByDateField('startDate'))
   activeReturns.sort(compareByDateField('endDate'))
   upcomingConfirmed.sort(compareByDateField('startDate'))
   outgoingPending.sort(compareByDateField('startDate'))
 
   return {
-    needsAttention: [...overdueItems, ...incomingPending],
+    needsAttention: [...overdueItems, ...incomingPending, ...expiredIncomingPending],
     activeAndUpcoming: [...activeReturns, ...upcomingConfirmed, ...outgoingPending],
   }
 }
@@ -149,6 +155,8 @@ export function filterAndSortHistory(
       if (!isTerminalStatus(txn.status)) return false
     } else if (status === 'overdue') {
       if (!txn.overdue) return false
+    } else if (status === 'expired') {
+      if (!txn.expired) return false
     } else if (status !== '' && txn.status !== status) {
       return false
     }

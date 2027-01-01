@@ -92,6 +92,7 @@ export default function DashboardHistory({ transactions, currentUserId, userName
             <option value="active">Active and pending</option>
             <option value="historical">Historical only</option>
             <option value="overdue">Overdue only</option>
+            <option value="expired">Expired only</option>
             <optgroup label="Specific status">
               {TRANSACTION_STATUSES.map((item) => (
                 <option key={item} value={item}>
@@ -221,6 +222,9 @@ export default function DashboardHistory({ transactions, currentUserId, userName
                         <StatusBadge status={txn.status} />
                         {txn.overdue && (
                           <span className="dashboard-history__overdue-tag">Overdue</span>
+                        )}
+                        {txn.expired && (
+                          <span className="dashboard-history__expired-tag">Expired</span>
                         )}
                       </div>
                     </td>

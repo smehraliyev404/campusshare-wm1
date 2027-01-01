@@ -11,6 +11,9 @@ function getAttentionHint(txn, isProvider) {
       : 'Overdue - return item to the provider'
   }
   if (txn.status === 'pending' && isProvider) {
+    if (txn.expired) {
+      return 'Dates have passed - this request can only be rejected'
+    }
     return 'Incoming request - review to approve or reject'
   }
   return ''
@@ -21,7 +24,7 @@ function getActionLabel(txn, isProvider) {
     return isProvider ? 'Mark returned' : 'View overdue rental'
   }
   if (txn.status === 'pending' && isProvider) {
-    return 'Review request'
+    return txn.expired ? 'Open to reject' : 'Review request'
   }
   return 'View details'
 }
@@ -62,6 +65,7 @@ function ActivityRow({ txn, currentUserId, userNames, urgent }) {
           <div className="dashboard-activity__badges">
             <StatusBadge status={txn.status} />
             {txn.overdue && <span className="dashboard-activity__overdue-tag">Overdue</span>}
+            {txn.expired && <span className="dashboard-activity__expired-tag">Expired</span>}
           </div>
         </div>
 
@@ -70,7 +74,9 @@ function ActivityRow({ txn, currentUserId, userNames, urgent }) {
             className={
               txn.overdue
                 ? 'dashboard-activity__hint dashboard-activity__hint--danger'
-                : 'dashboard-activity__hint'
+                : txn.expired
+                  ? 'dashboard-activity__hint dashboard-activity__hint--muted'
+                  : 'dashboard-activity__hint'
             }
           >
             {hint}
