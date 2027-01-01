@@ -133,6 +133,7 @@ function validateReferences(db, file) {
       incompatible('messages', 'unknown conversation or sender');
     }
   }
+  const linked = new Set();
   // availabilityId is not checked, the provider can delete a period that people are waiting for
   for (const row of db.waitlist) {
     const listing = indexes.listings.get(row.listingId);
@@ -144,6 +145,10 @@ function validateReferences(db, file) {
     if (!['waiting', 'requested', 'left'].includes(row.status) || (row.status === 'requested') !== (row.transactionId !== null) ||
         row.transactionId !== null && (transaction?.listingId !== row.listingId || transaction.consumerId !== row.consumerId)) {
       incompatible('waitlist', 'invalid status or transaction');
+    }
+    if (row.transactionId !== null) {
+      if (linked.has(row.transactionId)) incompatible('waitlist', 'duplicate transaction');
+      linked.add(row.transactionId);
     }
   }
 }

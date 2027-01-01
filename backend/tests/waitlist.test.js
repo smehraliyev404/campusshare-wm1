@@ -288,6 +288,7 @@ test('damaged entries are refused at startup', async t => {
   const path = join(f.settings.dataDir, 'campus-share.json');
   const good = JSON.parse(await readFile(path, 'utf8'));
   const [row] = good.waitlist;
+  const linked = { ...row, id: 'wtl-linked', consumerId: 'c', status: 'requested', transactionId: rental.id };
   for (const [waitlist, message] of [
     [[{ ...row, listingId: 'missing' }], /waitlist: invalid listing/],
     [[{ ...row, providerId: 'c' }], /waitlist: invalid listing/],
@@ -297,11 +298,14 @@ test('damaged entries are refused at startup', async t => {
     [[{ ...row, status: 'requested', transactionId: 'missing' }], /waitlist: invalid status/],
     [[{ ...row, status: 'requested', transactionId: rental.id }], /waitlist: invalid status/],
     [[row, row], /waitlist: invalid or duplicate ID/],
+    [[linked, { ...linked, id: 'wtl-copy' }], /waitlist: duplicate transaction/],
     [null, /Incompatible data file/],
   ]) {
     await persist(path, { ...good, waitlist });
     await assert.rejects(createApp({ settings: f.settings }), message);
   }
+  await persist(path, { ...good, waitlist: [linked, row, { ...row, id: 'wtl-copy', status: 'left' }] });
+  await createApp({ settings: f.settings });
 });
 
 test('waiting lists are only in CampusShare', async t => {
