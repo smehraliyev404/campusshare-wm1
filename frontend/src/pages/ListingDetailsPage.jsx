@@ -11,6 +11,7 @@ import Loading from '../components/Loading.jsx'
 import ErrorMessage from '../components/ErrorMessage.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import FavouriteButton from '../components/FavouriteButton.jsx'
+import JoinWaitlistForm from '../components/JoinWaitlistForm.jsx'
 import RatingSummary from '../components/RatingSummary.jsx'
 import ReviewList from '../components/ReviewList.jsx'
 import NotFoundPage from './NotFoundPage.jsx'
@@ -429,6 +430,26 @@ export default function ListingDetailsPage() {
             </ul>
           )}
       </section>
+
+      {!isOwner && isConsumer && listing.status === 'active' && (
+        <section className="listing-details__section">
+          <h2 className="listing-details__section-title">Waiting list</h2>
+          {availabilityRequest.loading && !availabilityRequest.data ? (
+            <Loading text="Loading availability periods..." />
+          ) : availabilityRequest.error ? (
+            <p className="listing-details__meta-note">
+              Waiting list options will appear once availability periods finish loading.
+            </p>
+          ) : (
+            <JoinWaitlistForm
+              key={listing.id}
+              listing={listing}
+              periods={periods}
+              currentUserId={currentUserId}
+            />
+          )}
+        </section>
+      )}
 
       <section className="listing-details__section">
         <h2 className="listing-details__section-title">Reviews</h2>
