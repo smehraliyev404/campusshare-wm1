@@ -26,6 +26,7 @@ export default function WaitlistPage() {
 
   const [statusFilter, setStatusFilter] = useState('')
   const [page, setPage] = useState(1)
+  const [refreshCount, setRefreshCount] = useState(0)
 
   const { data, loading, error, reload } = useAsync(
     () =>
@@ -37,6 +38,12 @@ export default function WaitlistPage() {
       }),
     [currentUserId, statusFilter, page]
   )
+
+  // reloads my entries here and the provider section below
+  function handleRefresh() {
+    reload()
+    setRefreshCount((count) => count + 1)
+  }
 
   function handleStatusChange(event) {
     setStatusFilter(event.target.value)
@@ -147,7 +154,7 @@ export default function WaitlistPage() {
         <button
           type="button"
           className="waitlist-page__refresh-btn"
-          onClick={reload}
+          onClick={handleRefresh}
           disabled={loading}
         >
           {loading && data ? 'Refreshing...' : 'Refresh'}
@@ -202,7 +209,7 @@ export default function WaitlistPage() {
 
       {isProvider && (
         <div className="waitlist-page__provider-slot">
-          <ProviderWaitlist />
+          <ProviderWaitlist refreshCount={refreshCount} />
         </div>
       )}
     </div>

@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { getWaitlist } from '../api/waitlist.js'
 import { useAsync } from '../hooks/useAsync.js'
@@ -50,13 +51,22 @@ function groupByListing(entries) {
   return groups.sort((a, b) => a.title.localeCompare(b.title))
 }
 
-// "Waiting on my listings", the provider part of the waiting lists page
-export default function ProviderWaitlist() {
+// "Waiting on my listings", the provider part of the waiting lists page.
+// refreshCount goes up every time the Refresh button of the page is clicked
+export default function ProviderWaitlist({ refreshCount }) {
   const { currentUserId } = useCurrentUser()
   const { data, loading, error, reload } = useAsync(
     () => getWaitingEntries(currentUserId),
     [currentUserId]
   )
+
+  useEffect(() => {
+    // 0 means no click yet, useAsync already does the first load
+    if (refreshCount > 0) reload()
+    // reload is a new function on every render, only a click should run this
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refreshCount])
+
   const groups = groupByListing(data || [])
 
   return (
@@ -76,9 +86,18 @@ export default function ProviderWaitlist() {
 
       {groups.map((group) => (
         <article key={group.listingId} className="provider-waitlist__group">
-          <h3 className="provider-waitlist__listing">
-            <Link to={'/listings/' + group.listingId}>{group.title}</Link>
-          </h3>
+          <div className="provider-waitlist__header">
+            <h3 className="provider-waitlist__listing">
+              <Link to={'/listings/' + group.listingId}>{group.title}</Link>
+            </h3>
+            <Link
+              to={'/my-listings/' + group.listingId + '/availability'}
+              className="provider-waitlist__manage"
+              aria-label={'Manage availability of ' + group.title}
+            >
+              Manage availability
+            </Link>
+          </div>
           <p className="provider-waitlist__total">
             {countText(group.entries.length, 'entry', 'entries')} waiting,{' '}
             {countText(group.units, 'unit', 'units')} in total

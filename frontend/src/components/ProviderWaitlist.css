@@ -17,6 +17,20 @@
   border-radius: 0.5rem;
 }
 
+.provider-waitlist__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+}
+
+.provider-waitlist__manage {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: #0b6e4f;
+}
+
 .provider-waitlist__listing {
   margin: 0;
   font-size: 1.125rem;
