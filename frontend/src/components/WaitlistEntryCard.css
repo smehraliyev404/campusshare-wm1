@@ -132,6 +132,21 @@
   font-weight: 700;
 }
 
+.waitlist-card__error {
+  padding: 0.625rem 0.75rem;
+  background: #ffffff;
+  border: 1px solid #b3261e;
+  border-left: 4px solid #b3261e;
+  border-radius: 0.375rem;
+}
+
+.waitlist-card__error-text {
+  margin: 0;
+  font-size: 0.875rem;
+  color: #b3261e;
+  overflow-wrap: break-word;
+}
+
 .waitlist-card__footer {
   display: flex;
   flex-wrap: wrap;

@@ -107,6 +107,81 @@
   border-color: #0b6e4f;
 }
 
+.waitlist-page__notice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.625rem;
+  padding: 0.75rem 0.875rem;
+  background: #ffffff;
+  border: 1px solid #dcdcd8;
+  border-left: 4px solid #0b6e4f;
+  border-radius: 0.375rem;
+}
+
+.waitlist-page__notice--success {
+  border-color: #0b6e4f;
+  border-left-color: #0b6e4f;
+}
+
+.waitlist-page__notice--warning {
+  border-color: #b3261e;
+  border-left-color: #b3261e;
+}
+
+.waitlist-page__notice--error {
+  border-color: #b3261e;
+  border-left-color: #b3261e;
+}
+
+.waitlist-page__notice-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.waitlist-page__notice-text {
+  margin: 0;
+  font-size: 0.9375rem;
+  color: #1d1d1f;
+  overflow-wrap: break-word;
+}
+
+.waitlist-page__notice--warning .waitlist-page__notice-text,
+.waitlist-page__notice--error .waitlist-page__notice-text {
+  color: #b3261e;
+}
+
+.waitlist-page__notice-link {
+  color: #0b6e4f;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.waitlist-page__notice-link:hover {
+  text-decoration: underline;
+}
+
+.waitlist-page__notice-dismiss {
+  padding: 0.3125rem 0.625rem;
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: #5f6368;
+  background: #f7f7f5;
+  border: 1px solid #dcdcd8;
+  border-radius: 0.375rem;
+  cursor: pointer;
+}
+
+.waitlist-page__notice-dismiss:hover {
+  color: #1d1d1f;
+  border-color: #5f6368;
+}
+
 .waitlist-page__summary {
   margin: 0;
   font-size: 0.9375rem;
@@ -164,6 +239,12 @@
   .waitlist-page__section-header {
     flex-direction: row;
     align-items: center;
+    justify-content: space-between;
+  }
+
+  .waitlist-page__notice {
+    flex-direction: row;
+    align-items: flex-start;
     justify-content: space-between;
   }
 }

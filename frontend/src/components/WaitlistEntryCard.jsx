@@ -35,7 +35,11 @@ function formatDateRange(startDate, endDate) {
   return formatDate(startDate) + ' - ' + formatDate(endDate) + ' (' + dayLabel + ')'
 }
 
-export default function WaitlistEntryCard({ entry, actions = null }) {
+export default function WaitlistEntryCard({
+  entry,
+  actions = null,
+  actionError = null,
+}) {
   const statusInfo = getEntryStatusInfo(entry)
   const isTurn = Boolean(
     entry.status === 'waiting' && !entry.expired && !entry.closed && entry.ready
@@ -117,6 +121,12 @@ export default function WaitlistEntryCard({ entry, actions = null }) {
           <dd>{formatDate(entry.createdAt)}</dd>
         </div>
       </dl>
+
+      {actionError && (
+        <div className="waitlist-card__error" role="alert">
+          <p className="waitlist-card__error-text">{actionError}</p>
+        </div>
+      )}
 
       <div className="waitlist-card__footer">
         <div className="waitlist-card__links">

@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { getWaitlist } from '../api/waitlist.js'
+import { createTransaction } from '../api/transactions.js'
+import { getWaitlist, updateWaitlistStatus } from '../api/waitlist.js'
 import { useAsync } from '../hooks/useAsync.js'
 import { useCurrentUser } from '../hooks/useCurrentUser.js'
+import WaitlistEntryActions from '../components/WaitlistEntryActions.jsx'
 import WaitlistEntryCard from '../components/WaitlistEntryCard.jsx'
 import Pagination from '../components/Pagination.jsx'
 import Loading from '../components/Loading.jsx'
@@ -19,12 +21,55 @@ const STATUS_OPTIONS = [
   { value: 'left', label: 'Left' },
 ]
 
+function formatRequestNowError(error) {
+  if (!error) {
+    return 'Could not create the rental request.'
+  }
+
+  if (error.code === 'INSUFFICIENT_CAPACITY') {
+    const details = error.details || {}
+    if (
+      typeof details.requestedQuantity === 'number' &&
+      typeof details.availableQuantity === 'number'
+    ) {
+      return (
+        'Not enough units are free for these dates right now (requested ' +
+        details.requestedQuantity +
+        ', only ' +
+        details.availableQuantity +
+        ' available). Your waiting list entry is still waiting.'
+      )
+    }
+    return (
+      error.message ||
+      'Not enough units are free for these dates right now. Your waiting list entry is still waiting.'
+    )
+  }
+
+  if (error.code === 'AVAILABILITY_EXPIRED') {
+    return 'The availability period for these dates has expired, so this request could not be created.'
+  }
+
+  if (error.code === 'AVAILABILITY_INACTIVE') {
+    return 'The availability period for these dates is no longer active.'
+  }
+
+  if (error.code === 'LISTING_INACTIVE') {
+    return 'This listing is no longer active, so a rental request cannot be created.'
+  }
+
+  return error.message || 'Could not create the rental request.'
+}
+
 export default function WaitlistPage() {
   const { currentUser, currentUserId } = useCurrentUser()
   const isProvider = currentUser ? currentUser.roles.includes('provider') : false
 
   const [statusFilter, setStatusFilter] = useState('')
   const [page, setPage] = useState(1)
+  const [busyAction, setBusyAction] = useState(null)
+  const [pageNotice, setPageNotice] = useState(null)
+  const [entryError, setEntryError] = useState(null)
 
   const { data, loading, error, reload } = useAsync(
     () =>
@@ -40,20 +85,121 @@ export default function WaitlistPage() {
   function handleStatusChange(event) {
     setStatusFilter(event.target.value)
     setPage(1)
+    setPageNotice(null)
+    setEntryError(null)
   }
 
   function handleClearFilter() {
     setStatusFilter('')
     setPage(1)
+    setPageNotice(null)
+    setEntryError(null)
   }
 
   function handlePageChange(nextPage) {
     setPage(nextPage)
+    setPageNotice(null)
+    setEntryError(null)
     window.scrollTo(0, 0)
+  }
+
+  async function handleRequestNow(entry) {
+    if (busyAction || !entry.availabilityId) return
+
+    setBusyAction({ entryId: entry.id, type: 'request' })
+    setPageNotice(null)
+    setEntryError(null)
+
+    let created = null
+    try {
+      created = await createTransaction(currentUserId, {
+        listingId: entry.listingId,
+        availabilityId: entry.availabilityId,
+        quantity: entry.quantity,
+        requestDetails: {
+          startDate: entry.startDate,
+          endDate: entry.endDate,
+        },
+      })
+    } catch (err) {
+      setEntryError({
+        entryId: entry.id,
+        message: formatRequestNowError(err),
+      })
+      if (err.status === 409) {
+        reload()
+      }
+      setBusyAction(null)
+      return
+    }
+
+    try {
+      await updateWaitlistStatus(currentUserId, entry.id, {
+        status: 'requested',
+        transactionId: created.id,
+      })
+      setPageNotice({
+        tone: 'success',
+        text:
+          'Rental request created for "' +
+          (entry.listingTitle || 'this resource') +
+          '". Your waiting list entry is now marked as requested.',
+        transactionId: created.id,
+      })
+      reload()
+    } catch (err) {
+      setPageNotice({
+        tone: 'warning',
+        text:
+          'Your rental request was created, but the waiting list entry could not be updated: ' +
+          (err.message || 'Unknown error.') +
+          ' You can leave the waiting list entry manually if it is still waiting.',
+        transactionId: created.id,
+      })
+      reload()
+    } finally {
+      setBusyAction(null)
+    }
+  }
+
+  async function handleLeave(entry) {
+    if (busyAction) return
+
+    setBusyAction({ entryId: entry.id, type: 'leave' })
+    setPageNotice(null)
+    setEntryError(null)
+
+    try {
+      await updateWaitlistStatus(currentUserId, entry.id, {
+        status: 'left',
+      })
+      setPageNotice({
+        tone: 'success',
+        text:
+          'You left the waiting list for "' +
+          (entry.listingTitle || 'this resource') +
+          '".',
+        transactionId: null,
+      })
+      reload()
+    } catch (err) {
+      setEntryError({
+        entryId: entry.id,
+        message: err.message || 'Could not leave this waiting list.',
+      })
+      if (err.status === 409) {
+        reload()
+      }
+    } finally {
+      setBusyAction(null)
+    }
   }
 
   const entries = data ? data.data : []
   const pagination = data ? data.pagination : null
+  const isEntryErrorVisible = Boolean(
+    entryError && entries.some((entry) => entry.id === entryError.entryId)
+  )
 
   let consumerContent = null
   if (error) {
@@ -119,7 +265,27 @@ export default function WaitlistPage() {
         <ul className="waitlist-page__list">
           {entries.map((entry) => (
             <li key={entry.id} className="waitlist-page__item">
-              <WaitlistEntryCard entry={entry} />
+              <WaitlistEntryCard
+                entry={entry}
+                actionError={
+                  entryError && entryError.entryId === entry.id
+                    ? entryError.message
+                    : null
+                }
+                actions={
+                  <WaitlistEntryActions
+                    entry={entry}
+                    disabled={busyAction !== null}
+                    busyType={
+                      busyAction && busyAction.entryId === entry.id
+                        ? busyAction.type
+                        : null
+                    }
+                    onRequestNow={handleRequestNow}
+                    onLeave={handleLeave}
+                  />
+                }
+              />
             </li>
           ))}
         </ul>
@@ -195,6 +361,52 @@ export default function WaitlistPage() {
             )}
           </div>
         </div>
+
+        {pageNotice && (
+          <div
+            className={
+              'waitlist-page__notice waitlist-page__notice--' + pageNotice.tone
+            }
+            role={pageNotice.tone === 'success' ? 'status' : 'alert'}
+          >
+            <div className="waitlist-page__notice-body">
+              <p className="waitlist-page__notice-text">{pageNotice.text}</p>
+              {pageNotice.transactionId && (
+                <Link
+                  to={'/transactions/' + pageNotice.transactionId}
+                  className="waitlist-page__notice-link"
+                >
+                  View rental request
+                </Link>
+              )}
+            </div>
+            <button
+              type="button"
+              className="waitlist-page__notice-dismiss"
+              onClick={() => setPageNotice(null)}
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
+        {entryError && !isEntryErrorVisible && (
+          <div
+            className="waitlist-page__notice waitlist-page__notice--error"
+            role="alert"
+          >
+            <div className="waitlist-page__notice-body">
+              <p className="waitlist-page__notice-text">{entryError.message}</p>
+            </div>
+            <button
+              type="button"
+              className="waitlist-page__notice-dismiss"
+              onClick={() => setEntryError(null)}
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
 
         {consumerContent}
       </section>
