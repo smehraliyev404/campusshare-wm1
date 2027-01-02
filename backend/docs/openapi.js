@@ -45,6 +45,8 @@ const reviewInput = { rating, comment: nullable(text) };
 const messageText = { ...text, minLength: 1, maxLength: 2000 };
 const message = object({ id: text, conversationId: text, senderId: text, text: messageText, createdAt: timestamp,
   readAt: nullable(timestamp) });
+const waitlistStatus = choice('waiting', 'requested', 'left');
+const waitlistInput = { listingId: text, ...dates, quantity: positive };
 const schemas = {
   Error: object({ error: object({ code: text, message: text, details: { type: 'object', additionalProperties: true } }, ['code', 'message']) }, ['error']),
   User: object({ id: text, ...userInput, email: text, roles: array(choice('consumer', 'provider')), ...audit }),
@@ -65,6 +67,9 @@ const schemas = {
     lastMessage: nullable(message), unreadCount: integer }),
   Message: message,
   UnreadCount: object({ unreadCount: integer }),
+  WaitlistEntry: object({ id: text, ...waitlistInput, availabilityId: text, consumerId: text, providerId: text, status: waitlistStatus,
+    transactionId: nullable(text), ...audit, listingTitle: text, consumerName: text, position: nullable(positive), ready: bool,
+    availableQuantity: nullable(integer), expired: bool, closed: bool, estimatedTotal: integer }),
 };
 
 const startDate = '2026-12-20', endDate = '2026-12-22';
@@ -109,10 +114,13 @@ const examples = {
     listingTitle: 'Camera', otherUser: { id: 'usr-001', name: 'Aylin Mammadova', avatarUrl: null },
     lastMessage: messageExample, unreadCount: 1 },
   UnreadCount: { unreadCount: 1 },
+  WaitlistEntry: { id: 'wtl-001', listingId: 'lst-001', startDate, endDate, quantity: 1, availabilityId: 'avl-001',
+    consumerId: 'usr-022', providerId: 'usr-001', status: 'waiting', transactionId: null, ...when, listingTitle: 'Camera',
+    consumerName: 'Murad Ismayilova', position: 1, ready: false, availableQuantity: 0, expired: false, closed: false, estimatedTotal: 3000 },
 };
 const errors = {
   400: 'BAD_REQUEST', 401: 'USER_REQUIRED, USER_NOT_FOUND', 403: 'FORBIDDEN', 404: 'NOT_FOUND',
-  409: 'INSUFFICIENT_CAPACITY, SCHEDULE_CONFLICT, INVALID_STATUS_TRANSITION, ACTIVE_TRANSACTIONS_EXIST, DUPLICATE_REVIEW, LISTING_INACTIVE, AVAILABILITY_EXPIRED, AVAILABILITY_INACTIVE, INVALID_TRANSACTION_TIME, ACTIVE_LISTINGS_EXIST, AVAILABILITY_CAPACITY',
+  409: 'INSUFFICIENT_CAPACITY, SCHEDULE_CONFLICT, INVALID_STATUS_TRANSITION, ACTIVE_TRANSACTIONS_EXIST, DUPLICATE_REVIEW, LISTING_INACTIVE, AVAILABILITY_EXPIRED, AVAILABILITY_INACTIVE, INVALID_TRANSACTION_TIME, ACTIVE_LISTINGS_EXIST, AVAILABILITY_CAPACITY, AVAILABLE_NOW, DUPLICATE_WAITLIST',
   413: 'PAYLOAD_TOO_LARGE', 422: 'VALIDATION_ERROR', 500: 'STORAGE_ERROR, INTERNAL_ERROR',
 };
 const paths = {};
@@ -230,6 +238,22 @@ add('post', '/conversations/{id}/messages', 'Send a message', 'Message', { auth:
 add('patch', '/conversations/{id}/read', 'Mark a conversation as read', 'Conversation', { auth: true,
   output: { ...examples.Conversation, lastMessage: { ...messageExample, readAt: when.updatedAt }, unreadCount: 0 },
   description: 'No body. Marks the messages of the other participant as read.' });
+
+// Waiting lists (Bonus 2)
+add('post', '/waitlist', 'Join a waiting list', 'WaitlistEntry', { auth: true,
+  body: object(waitlistInput, ['listingId', 'startDate', 'endDate', 'quantity']),
+  input: { listingId: 'lst-001', startDate, endDate, quantity: 1 },
+  description: 'CampusShare only. Consumers only, not on their own listing. Dates and quantity follow the rules of a rental request. AVAILABLE_NOW if enough units are free, DUPLICATE_WAITLIST if already waiting for overlapping dates.' });
+add('get', '/waitlist', 'Browse waiting list entries', 'WaitlistEntry', { auth: true, list: 'page',
+  filter: { ...page, role: choice('consumer', 'provider'), listingId: text, status: waitlistStatus },
+  description: 'CampusShare only. Own entries by default, role=provider gives the entries on own listings.' });
+add('get', '/waitlist/{id}', 'Read a waiting list entry', 'WaitlistEntry', { auth: true,
+  description: 'CampusShare only. For the consumer of the entry and the provider of the listing. position, ready, availableQuantity, expired, closed and estimatedTotal are calculated on every read. ready is a notice, units are not reserved.' });
+add('patch', '/waitlist/{id}/status', 'Leave a waiting list or link the request', 'WaitlistEntry', { auth: true,
+  body: object({ status: choice('requested', 'left'), transactionId: text }, ['status']),
+  input: { status: 'requested', transactionId: 'txn-001' },
+  output: { ...examples.WaitlistEntry, status: 'requested', transactionId: 'txn-001', position: null, availableQuantity: null },
+  description: 'CampusShare only. Consumer of the entry only, while it is waiting. For requested send the id of an own pending transaction with the same listing, dates and quantity. For left send only the status.' });
 
 export const openapi = { openapi: '3.0.3', info: { title: 'WM1 Project 2 API', version: '1.0.0',
   description: 'Local educational API. Prices are integer qapik. Pagination defaults to page 1, limit 20 and descending creation date with ascending ID tie-breaks. Fetch every page for complete statistics and matching.' },

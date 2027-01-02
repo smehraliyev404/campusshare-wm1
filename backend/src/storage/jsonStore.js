@@ -23,7 +23,7 @@ export async function persist(file, data) {
 export function emptyData(scenario, clock) {
   return { metadata: { scenario, schemaVersion: 1, initializedAt: clock().toISOString() },
     users: [], categories: [], listings: [], availability: [], transactions: [], reviews: [],
-    conversations: [], messages: [],
+    conversations: [], messages: [], waitlist: [],
     ...(scenario === 'skill-swap' ? { skills: [] } : {}) };
 }
 
@@ -36,10 +36,11 @@ export async function openStore({ file, scenario, clock, seed = emptyData, save 
     committed = seed(scenario, clock);
     await save(file, committed);
   }
-  // Data files from before messaging don't have these two lists yet
+  // Older data files don't have the messaging and waiting list collections yet
   if (committed?.metadata) {
     if (committed.conversations === undefined) committed.conversations = [];
     if (committed.messages === undefined) committed.messages = [];
+    if (committed.waitlist === undefined) committed.waitlist = [];
   }
   if (committed?.metadata?.schemaVersion !== 1 || committed.metadata.scenario !== scenario ||
       !Number.isFinite(Date.parse(committed.metadata.initializedAt)) ||
@@ -71,7 +72,7 @@ export async function openStore({ file, scenario, clock, seed = emptyData, save 
 
 
 function validateReferences(db, file) {
-  const collections = ['users', 'categories', 'listings', 'availability', 'transactions', 'reviews', 'conversations', 'messages'];
+  const collections = ['users', 'categories', 'listings', 'availability', 'transactions', 'reviews', 'conversations', 'messages', 'waitlist'];
   if (db.metadata.scenario === 'skill-swap') collections.push('skills');
   const indexes = {};
   const incompatible = (collection, reason) => { throw new Error('Incompatible data file: ' + file + ' (' + collection + ': ' + reason + ')'); };
@@ -130,6 +131,24 @@ function validateReferences(db, file) {
     const conversation = indexes.conversations.get(row.conversationId);
     if (!conversation || ![conversation.consumerId, conversation.providerId].includes(row.senderId)) {
       incompatible('messages', 'unknown conversation or sender');
+    }
+  }
+  const linked = new Set();
+  // availabilityId is not checked, the provider can delete a period that people are waiting for
+  for (const row of db.waitlist) {
+    const listing = indexes.listings.get(row.listingId);
+    const transaction = indexes.transactions.get(row.transactionId);
+    if (!listing || listing.providerId !== row.providerId || row.consumerId === row.providerId ||
+        !indexes.users.get(row.consumerId)?.roles?.includes('consumer')) {
+      incompatible('waitlist', 'invalid listing or participants');
+    }
+    if (!['waiting', 'requested', 'left'].includes(row.status) || (row.status === 'requested') !== (row.transactionId !== null) ||
+        row.transactionId !== null && (transaction?.listingId !== row.listingId || transaction.consumerId !== row.consumerId)) {
+      incompatible('waitlist', 'invalid status or transaction');
+    }
+    if (row.transactionId !== null) {
+      if (linked.has(row.transactionId)) incompatible('waitlist', 'duplicate transaction');
+      linked.add(row.transactionId);
     }
   }
 }
